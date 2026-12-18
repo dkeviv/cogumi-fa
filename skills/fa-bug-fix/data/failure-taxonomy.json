@@ -1,0 +1,184 @@
+{
+  "taxonomy_id": "cogumi-software-failure-taxonomy-v1",
+  "version": "1.0.0",
+  "description": "Software failure guide words. Use them to enumerate failure modes from the code and its interfaces, not from a generic checklist.",
+  "guide_words": {
+    "omission": {
+      "label": "Omission",
+      "definition": "A required action is skipped, never called, never written, or never emitted.",
+      "prompts": [
+        "Which write, event, email, audit record, index update, cleanup, or compensation can be skipped?",
+        "What happens when a branch, retry, queue worker, or partial transaction exits early?",
+        "Which required validation or permission check is absent on one code path?"
+      ]
+    },
+    "wrong_value": {
+      "label": "Wrong value",
+      "definition": "The software produces an incorrect value, state, mapping, or decision.",
+      "prompts": [
+        "Check units, currency precision, rounding, signs, offsets, time zones, encodings, and identifier mapping.",
+        "What calculation or condition is wrong for an edge input or boundary value?",
+        "Could a fallback or default value be used as if it were real data?"
+      ]
+    },
+    "wrong_timing": {
+      "label": "Wrong timing",
+      "definition": "The right action happens too early, too late, or in the wrong order relative to a deadline.",
+      "prompts": [
+        "Check timeouts, lease expiry, clock skew, scheduling, time-to-live, and retry deadlines.",
+        "What happens if a task runs twice, late, or after its input is no longer valid?",
+        "Does a time zone, daylight-saving transition, or date-boundary input change the result?"
+      ]
+    },
+    "duplicate": {
+      "label": "Duplicate",
+      "definition": "A side effect happens more than once for one user intent.",
+      "prompts": [
+        "Which request, webhook, queue message, or user click can be retried or replayed?",
+        "Is there an idempotency key, unique constraint, deduplication window, or atomic claim?",
+        "What happens if the response is lost after the side effect commits?"
+      ]
+    },
+    "out_of_order": {
+      "label": "Out of order",
+      "definition": "Operations, events, or writes complete in a different order from the one the code assumes.",
+      "prompts": [
+        "Which messages or writes can reorder under concurrency, retries, or multiple workers?",
+        "Does a later event overwrite or resurrect older state?",
+        "Are version checks, sequence numbers, or compare-and-swap operations used?"
+      ]
+    },
+    "stale": {
+      "label": "Stale",
+      "definition": "The system reads an old copy of data and treats it as current.",
+      "prompts": [
+        "Which caches, replicas, indexes, sessions, snapshots, or materialized views can lag?",
+        "Is invalidation performed on every write path, including delete and bulk update?",
+        "What happens when a cache invalidation fails after the source-of-truth write succeeds?"
+      ]
+    },
+    "partial_failure": {
+      "label": "Partial failure",
+      "definition": "A multi-step operation completes some effects and not others, leaving mixed state.",
+      "prompts": [
+        "Which steps have external side effects, and what happens if a later step fails?",
+        "Are errors swallowed, converted to success, or retried after a partial commit?",
+        "Is there a transaction, outbox, saga, or compensation that covers every side effect?"
+      ]
+    },
+    "retry_storm": {
+      "label": "Retry storm",
+      "definition": "Retries add load or duplicate work instead of recovering, often without bounds or jitter.",
+      "prompts": [
+        "Are retries bounded, backed off, jittered, and scoped to retryable errors?",
+        "What happens when every client retries at the same time after an outage?",
+        "Can a retry loop re-enter a non-idempotent side effect or hold a resource while waiting?"
+      ]
+    },
+    "race_condition": {
+      "label": "Race condition",
+      "definition": "The result depends on timing between concurrent operations.",
+      "prompts": [
+        "Find check-then-act sequences, read-modify-write, counters, quota checks, and lazy initialization.",
+        "Which shared mutable state is accessed by more than one request, worker, or thread?",
+        "Does a database transaction, unique constraint, lock, or atomic compare protect the invariant?"
+      ]
+    },
+    "resource_exhaustion": {
+      "label": "Resource exhaustion",
+      "definition": "Unbounded use of memory, connections, file descriptors, threads, queues, disk, or quota degrades or stops the service.",
+      "prompts": [
+        "What can grow without a bound per request, tenant, user, or message?",
+        "Are timeouts and pool limits set on every network and storage call?",
+        "Can a request allocate work faster than workers can drain it?"
+      ]
+    },
+    "malformed_input": {
+      "label": "Malformed input",
+      "definition": "Untrusted or unexpected input is accepted, misparsed, or used in an unsafe operation.",
+      "prompts": [
+        "Check validation at trust boundaries, type coercion, null and empty values, size limits, encoding, and injection.",
+        "What happens with deeply nested, very large, duplicate-key, or ambiguous input?",
+        "Can input alter a query, path, template, command, redirect, or authorization decision?"
+      ]
+    },
+    "config_drift": {
+      "label": "Config drift",
+      "definition": "Runtime configuration, defaults, flags, infrastructure, or migrations differ from the code's assumptions.",
+      "prompts": [
+        "Which environment variables, feature flags, secrets, limits, or feature toggles differ by environment?",
+        "What happens when a deployment or migration runs before or after the code that depends on it?",
+        "Are defaults safe and are missing or invalid values rejected?"
+      ]
+    },
+    "dependency_failure": {
+      "label": "Dependency failure",
+      "definition": "A library, service, datastore, scheduler, or external API fails, changes behavior, or becomes untrustworthy.",
+      "prompts": [
+        "Which dependency can time out, return partial data, rate-limit, or change an API contract?",
+        "Does the code retry, fail closed, or degrade safely when that dependency is unavailable?",
+        "Are dependency versions pinned, advisories monitored, and breaking changes tested?"
+      ]
+    },
+    "authorization_failure": {
+      "label": "Authorization failure",
+      "definition": "Authentication, authorization, tenant isolation, or privilege checks are missing, wrong, or fail open.",
+      "prompts": [
+        "Can a user act on another user's or tenant's object by changing an identifier?",
+        "Which check is bypassed on a background job, retry, webhook, admin path, or error path?",
+        "What happens when the policy engine or identity provider is unavailable?"
+      ]
+    },
+    "data_loss_or_corruption": {
+      "label": "Data loss or corruption",
+      "definition": "Data is overwritten, truncated, mis-encoded, or written non-atomically, or a migration changes it incorrectly.",
+      "prompts": [
+        "Which writes are non-atomic, non-versioned, or destructive without confirmation?",
+        "What happens to data written by the new code when it is rolled back?",
+        "Are backups, restores, and data migrations tested?"
+      ]
+    },
+    "state_divergence": {
+      "label": "State divergence",
+      "definition": "Two stores or views of the same state disagree, and code reads the wrong source of truth.",
+      "prompts": [
+        "Compare primary storage, cache, search index, analytics, and derived state after a failed update.",
+        "What reconciles state after a missed event or a partially completed operation?",
+        "Which path reads the authoritative value before deciding?"
+      ]
+    },
+    "error_masking": {
+      "label": "Error masking",
+      "definition": "An error is swallowed, misclassified, or reported as success.",
+      "prompts": [
+        "Find catch/except/rescue blocks that return a default, continue, or mark work complete.",
+        "Does an observability layer show success while a side effect failed?",
+        "Can a known failure be hidden from tests, retries, or the caller?"
+      ]
+    },
+    "wrong_recipient": {
+      "label": "Wrong recipient",
+      "definition": "A notification, charge, export, or other side effect is delivered to the wrong user, tenant, or account.",
+      "prompts": [
+        "How is the destination derived, cached, or defaulted?",
+        "Can a retry, replay, shared worker, or tenant switch reuse a stale destination?",
+        "Is the recipient checked again immediately before the side effect?"
+      ]
+    }
+  },
+  "failure_dispositions": {
+    "fail_open": "On error or missing input, the system permits the action, exposes the data, or continues with unsafe defaults.",
+    "fail_closed": "On error or missing input, the system denies or blocks the action and preserves the safety or security invariant, possibly reducing availability.",
+    "silent_wrong": "The operation reports success or returns normally, but the result is incorrect.",
+    "degraded": "The operation continues with reduced functionality or performance while staying within its safety and correctness envelopes.",
+    "partial": "Some effects commit and others do not, leaving mixed state that needs reconciliation."
+  },
+  "blast_radii": {
+    "request": "One request or operation.",
+    "user": "One user or account.",
+    "tenant": "One tenant or isolated customer boundary.",
+    "service": "The whole service, worker fleet, or shared datastore.",
+    "organization": "Every user and system in the organization.",
+    "cross_system": "Multiple organizations or external systems."
+  }
+}

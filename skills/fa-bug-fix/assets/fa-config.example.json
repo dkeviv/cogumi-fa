@@ -1,0 +1,20 @@
+{
+  "analysis_file": ".fa/analysis.json",
+  "high_risk_modules": [
+    {
+      "name": "payments",
+      "paths": [
+        "src/payments/**",
+        "src/billing/**"
+      ]
+    },
+    {
+      "name": "auth",
+      "paths": [
+        "src/auth/**",
+        "src/session/**"
+      ]
+    }
+  ],
+  "threat_model": "docs/threat-model.md"
+}

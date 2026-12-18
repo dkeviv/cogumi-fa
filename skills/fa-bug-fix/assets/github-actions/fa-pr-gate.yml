@@ -1,0 +1,55 @@
+name: fa-bug-fix PR gate
+
+# Copy this file to .github/workflows/fa-pr-gate.yml in the repository you
+# analyze. It assumes:
+#   - .fa/fa-config.json configures high-risk modules and the analysis path
+#   - .fa/analysis.json is the living analysis
+#   - the skill version below is available to the runner
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  fa-bug-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the analyzed repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check out the fa-bug-fix skill
+        uses: actions/checkout@v4
+        with:
+          repository: dkeviv/cogumi-fa
+          ref: v0.1.0
+          path: .fa-skill
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the validator dependency
+        run: python -m pip install 'jsonschema>=4.23,<5'
+
+      - name: Trigger on high-risk modules and require an analysis update
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python .fa-skill/skills/fa-bug-fix/scripts/scope_change.py \
+            --repo . \
+            --config .fa/fa-config.json \
+            --base "$BASE_SHA" \
+            --head "$HEAD_SHA" \
+            --require-analysis-change
+
+      - name: Validate the living analysis
+        run: |
+          python .fa-skill/skills/fa-bug-fix/scripts/validate_analysis.py \
+            --repo . \
+            --analysis .fa/analysis.json

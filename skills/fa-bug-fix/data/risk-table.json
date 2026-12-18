@@ -1,0 +1,395 @@
+{
+  "table_id": "cogumi-software-ap-v1",
+  "version": "1.0.0",
+  "name": "Cogumi software action-priority table",
+  "provenance": {
+    "status": "project-defined",
+    "statement": "This is an explicitly project-defined risk table for software failure analysis. It is not an AIAG-VDA, ISO, or other external handbook table, and must not be cited as one. It is the single source of truth for ratings in this skill."
+  },
+  "rating_model": "Each row has three 1-10 ratings. Higher severity and occurrence mean more risk. Higher detection means a weaker chance of catching the failure before users are harmed. Action Priority (AP) is the primary decision. RPN is retained only as a secondary reporting column.",
+  "rpn": {
+    "role": "secondary_only",
+    "formula": "severity * occurrence * detection",
+    "rule": "Never use RPN to suppress or downgrade an AP H row or any row with severity 9-10."
+  },
+  "severity": {
+    "label": "Severity (S)",
+    "direction": "higher_is_worse",
+    "question": "If this failure happens, what happens to users and the business?",
+    "scale": {
+      "1": {
+        "label": "None",
+        "criteria": "No discernible effect on users or the business."
+      },
+      "2": {
+        "label": "Negligible",
+        "criteria": "Observable only in logs, tests, or internal diagnostics; no user or business effect."
+      },
+      "3": {
+        "label": "Very minor",
+        "criteria": "Cosmetic defect or minor internal annoyance; no user decision or outcome is affected."
+      },
+      "4": {
+        "label": "Minor",
+        "criteria": "Confusing behavior or an edge-case failure with an easy workaround; no wrong decision, data loss, or exposure."
+      },
+      "5": {
+        "label": "Low",
+        "criteria": "A visible error or extra step in a non-critical path; the user can recover without wrong data or lost work."
+      },
+      "6": {
+        "label": "Moderate",
+        "criteria": "A secondary flow or one feature is degraded for some users; the failure is visible and a workaround exists."
+      },
+      "7": {
+        "label": "High",
+        "criteria": "A core flow fails visibly for a subset of users; no material data loss; a workaround or manual recovery exists; significant support load."
+      },
+      "8": {
+        "label": "Very high",
+        "criteria": "Large-scale outage or degradation, recoverable data corruption, limited security exposure, material business loss, or a silently wrong result a user may act on and cannot easily detect."
+      },
+      "9": {
+        "label": "Critical",
+        "criteria": "Persistent sensitive-data or admin compromise, core outage for many users, corruption that requires backups to recover, or a silently wrong result used for money, access, health, or legal decisions."
+      },
+      "10": {
+        "label": "Catastrophic",
+        "criteria": "Irreversible loss or corruption of critical data, systemic security compromise, safety harm, mass financial or legal harm, or widespread outage from which the affected outcome cannot be restored."
+      }
+    },
+    "silent_wrong_rule": {
+      "floor": 8,
+      "field": "equivalent_visible_failure_severity",
+      "statement": "A silent wrong answer must rate at least as severely as the equivalent visible crash or failed operation, and never below 8.",
+      "detail": "Record the severity the same failure would have had if it surfaced visibly in equivalent_visible_failure_severity. The final severity must be greater than or equal to both that value and the floor."
+    },
+    "assessment_fields": {
+      "effect_class": [
+        "silent_wrong",
+        "security_breach",
+        "data_loss_or_corruption",
+        "outage",
+        "degraded_function",
+        "visible_failure",
+        "other"
+      ],
+      "users_affected": [
+        "single_user",
+        "subset",
+        "many",
+        "all_users",
+        "unknown"
+      ],
+      "reversible": [
+        "yes",
+        "partially",
+        "no",
+        "unknown"
+      ]
+    }
+  },
+  "occurrence": {
+    "label": "Occurrence (O)",
+    "direction": "higher_is_worse",
+    "question": "How likely is this cause to reach production, given the evidence in the cited code, history, and operations?",
+    "scale": {
+      "1": {
+        "label": "Remote",
+        "criteria": "No production incidents or defects in the cited path; stable for at least 12 months; simple change; dependencies current; production error rate at or near zero."
+      },
+      "2": {
+        "label": "Very low",
+        "criteria": "One weak risk signal only; no recent incidents or defects; stable code; low complexity; maintained dependencies."
+      },
+      "3": {
+        "label": "Low",
+        "criteria": "Isolated defects in the cited path; low change rate; modest complexity; at most one old incident."
+      },
+      "4": {
+        "label": "Moderately low",
+        "criteria": "Occasional defects or a recent near miss; aging dependency; moderate complexity; low production error rate."
+      },
+      "5": {
+        "label": "Moderate",
+        "criteria": "Some defect history or an incident in the last 12 months; regular changes; concurrency, I/O, or state complexity; moderate error rate."
+      },
+      "6": {
+        "label": "Moderately high",
+        "criteria": "Repeated defects or multiple incidents; fast-changing hotspot; complex control flow, concurrency, or state; aging dependency with known failure modes; measurable error rate."
+      },
+      "7": {
+        "label": "High",
+        "criteria": "Frequent defects or incidents; high change frequency; race-prone or highly coupled code; a dependency with a likely failure; recurring production errors."
+      },
+      "8": {
+        "label": "Very high",
+        "criteria": "Recent production incidents and active defects; high churn; failure interaction across a trust boundary, cache, retry, or configuration; error rate above target; prevention is weak."
+      },
+      "9": {
+        "label": "Extremely high",
+        "criteria": "An active incident or a reproducible failure exists in production; repeated regressions; high fan-in; controls are absent; the failure is likely during normal operation."
+      },
+      "10": {
+        "label": "Almost certain",
+        "criteria": "The failure is already occurring or is trivially reproducible, and the root cause is still in production."
+      }
+    },
+    "evidence_signal_types": [
+      "change_frequency",
+      "past_bugs",
+      "incident_history",
+      "complexity",
+      "dependency_age",
+      "production_error_rate",
+      "other"
+    ],
+    "evidence_guidance": {
+      "change_frequency": "Git history for the cited files or symbols: commits or lines changed in the last 30-90 days.",
+      "past_bugs": "Defect-fix commits, issue links, or regression tests touching the cited path.",
+      "incident_history": "Production incidents and postmortems that name the path, dependency, or failure mode.",
+      "complexity": "Branching, fan-in/fan-out, concurrency, shared state, side effects, retry loops, or configuration coupling that make the path hard to reason about.",
+      "dependency_age": "Release age, maintenance status, known advisories, and breaking-change history of dependencies on the path.",
+      "production_error_rate": "Observed errors, retries, timeouts, duplicate effects, or failed requests for the affected operation.",
+      "other": "Any other concrete evidence, with the reason it matters."
+    },
+    "assumption_rule": "If production data, defect history, or incident evidence is unavailable, set status to assumed, record a confidence level, and require a human to confirm it with human_confirmed true and confirmed_by. Never invent metrics, incident counts, or past bugs."
+  },
+  "detection": {
+    "label": "Detection (D)",
+    "direction": "higher_is_worse",
+    "question": "If this cause occurs, what actually catches it before users are harmed?",
+    "scale": {
+      "1": {
+        "label": "Almost certain before release",
+        "criteria": "A required compile-time, type, validation, or test control directly asserts this failure path before merge or release. A mutation or fault-injection run verifies the control catches it."
+      },
+      "2": {
+        "label": "Very high",
+        "criteria": "A required automated test fails on this failure path, or a mandatory gate blocks release; mutation or fault-injection confirms the test catches the failure."
+      },
+      "3": {
+        "label": "High",
+        "criteria": "Automated tests exercise the path and assert the important outcome, but some edge cases or environments can escape; review and tests are required."
+      },
+      "4": {
+        "label": "Moderately high",
+        "criteria": "Tests exist but do not reliably cover this specific failure path; type checks or assertions catch some variants, not all."
+      },
+      "5": {
+        "label": "Moderate",
+        "criteria": "A runtime validation, assertion, alert, or canary catches most occurrences shortly after release, and rollback is quick."
+      },
+      "6": {
+        "label": "Moderately low",
+        "criteria": "An alert, canary, or health check detects the problem after some users are affected; rollback is possible but not immediate."
+      },
+      "7": {
+        "label": "Low",
+        "criteria": "Only manual review or a runbook catches it; no automated assertion covers the failure path; detection depends on someone noticing."
+      },
+      "8": {
+        "label": "Very low",
+        "criteria": "Only user reports or support tickets identify the failure; no monitoring covers the specific symptom."
+      },
+      "9": {
+        "label": "Very remote",
+        "criteria": "The damage is discovered during incident response, reconciliation, or an audit, after the impact has occurred."
+      },
+      "10": {
+        "label": "None",
+        "criteria": "No control exists or is planned; the failure can persist unnoticed."
+      }
+    },
+    "rating_rule": "Rate only controls that exist and resolve to real code or configuration. Future or proposed controls belong in actions; they cannot lower D. Detection means caught before users are harmed, not merely observed afterward.",
+    "high_risk_rule": {
+      "ap": "H",
+      "methods": [
+        "mutation_test",
+        "fault_injection"
+      ],
+      "statement": "A High-AP row must include a verified control whose evidence method is mutation_test or fault_injection, showing that the detection control catches the failure path. A planned test does not satisfy this gate."
+    }
+  },
+  "action_priority": {
+    "label": "Action Priority (AP)",
+    "primary": true,
+    "levels": {
+      "H": {
+        "label": "High",
+        "rank": 3,
+        "action": "Must reduce risk with an assigned action and verified evidence. A named check must map to the row."
+      },
+      "M": {
+        "label": "Medium",
+        "rank": 2,
+        "action": "Should reduce risk or record a time-boxed risk acceptance with an owner and rationale. A named check must map to the row."
+      },
+      "L": {
+        "label": "Low",
+        "rank": 1,
+        "action": "May improve controls at discretion. No action is required."
+      }
+    },
+    "evaluation": "First matching rule wins, top to bottom. If no rule matches, use the fallback level.",
+    "rules": [
+      {
+        "id": "H1",
+        "priority": "H",
+        "reason": "Severity 9-10 is always High, regardless of occurrence or detection.",
+        "when": {
+          "all": [
+            {
+              "score": "severity",
+              "gte": 9
+            }
+          ]
+        }
+      },
+      {
+        "id": "H2",
+        "priority": "H",
+        "reason": "High or very high severity with meaningful occurrence or weak detection.",
+        "when": {
+          "all": [
+            {
+              "score": "severity",
+              "gte": 7
+            },
+            {
+              "any": [
+                {
+                  "score": "occurrence",
+                  "gte": 6
+                },
+                {
+                  "score": "detection",
+                  "gte": 6
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "H3",
+        "priority": "H",
+        "reason": "Moderate severity that is likely and poorly detected.",
+        "when": {
+          "all": [
+            {
+              "score": "severity",
+              "gte": 5
+            },
+            {
+              "score": "occurrence",
+              "gte": 8
+            },
+            {
+              "score": "detection",
+              "gte": 5
+            }
+          ]
+        }
+      },
+      {
+        "id": "H4",
+        "priority": "H",
+        "reason": "Lower severity, but an extreme occurrence and detection combination.",
+        "when": {
+          "all": [
+            {
+              "score": "severity",
+              "gte": 3
+            },
+            {
+              "score": "occurrence",
+              "gte": 9
+            },
+            {
+              "score": "detection",
+              "gte": 8
+            }
+          ]
+        }
+      },
+      {
+        "id": "M1",
+        "priority": "M",
+        "reason": "High severity without enough occurrence or detection pressure to require the top band.",
+        "when": {
+          "all": [
+            {
+              "score": "severity",
+              "gte": 7
+            }
+          ]
+        }
+      },
+      {
+        "id": "M2",
+        "priority": "M",
+        "reason": "Moderate severity with moderate occurrence or weak detection.",
+        "when": {
+          "all": [
+            {
+              "score": "severity",
+              "gte": 5
+            },
+            {
+              "any": [
+                {
+                  "score": "occurrence",
+                  "gte": 4
+                },
+                {
+                  "score": "detection",
+                  "gte": 4
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "M3",
+        "priority": "M",
+        "reason": "Lower severity that is very likely to occur.",
+        "when": {
+          "all": [
+            {
+              "score": "severity",
+              "gte": 3
+            },
+            {
+              "score": "occurrence",
+              "gte": 8
+            }
+          ]
+        }
+      },
+      {
+        "id": "M4",
+        "priority": "M",
+        "reason": "Minimal severity, but almost no detection under high occurrence.",
+        "when": {
+          "all": [
+            {
+              "score": "severity",
+              "gte": 1
+            },
+            {
+              "score": "occurrence",
+              "gte": 9
+            },
+            {
+              "score": "detection",
+              "gte": 9
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": "L"
+  }
+}

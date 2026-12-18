@@ -1,0 +1,18 @@
+{
+  "name": "fa-bug-fix",
+  "description": "Software failure-mode analysis for code changes: derive scope from the code, rate evidence with a single project risk table, test every High/Medium failure path, and enforce a living schema-validated analysis in CI.",
+  "version": "0.1.0",
+  "author": {
+    "name": "cogumi"
+  },
+  "keywords": [
+    "fmea",
+    "failure-mode-analysis",
+    "bug-fixing",
+    "risk-assessment",
+    "software-reliability",
+    "mutation-testing",
+    "fault-injection",
+    "ci"
+  ]
+}

@@ -1,0 +1,1034 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dkeviv/cogumi-fa/skills/fa-bug-fix/schema/risk-analysis.schema.json",
+  "title": "fa-bug-fix software failure analysis",
+  "description": "Schema for the living failure-mode analysis consumed by fa-bug-fix. Evidence and cross-row gates are enforced by validate_analysis.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "analysis_id",
+    "title",
+    "scope",
+    "review",
+    "risk_table",
+    "rows"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0"
+    },
+    "analysis_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "$ref": "#/$defs/scope"
+    },
+    "review": {
+      "$ref": "#/$defs/review"
+    },
+    "risk_table": {
+      "$ref": "#/$defs/riskTable"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "notes": {
+      "type": "string"
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/row"
+      }
+    }
+  },
+  "$defs": {
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "rating": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "codeRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "excerpt"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "symbol": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lines": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "artifactRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "symbol"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lines": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "excerpt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 600
+        }
+      }
+    },
+    "signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "value",
+        "source",
+        "method"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "enum": [
+            "measured",
+            "derived",
+            "assumed"
+          ]
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "title",
+        "summary",
+        "files",
+        "structure",
+        "threat_model"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "pull_request",
+            "change",
+            "module",
+            "endpoint",
+            "service"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "base_commit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head_commit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "structure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "modules",
+            "entry_points",
+            "call_paths",
+            "interfaces",
+            "data_flows",
+            "trust_boundaries"
+          ],
+          "properties": {
+            "modules": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "path",
+                  "role"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "role": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            },
+            "entry_points": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "call_paths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "interfaces": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "data_flows": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "trust_boundaries": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "threat_model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "file",
+            "references"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "linked",
+                "not_present"
+              ]
+            },
+            "file": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true
+            }
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewed_at",
+        "reviewer",
+        "skill_version",
+        "reviewed_blobs"
+      ],
+      "properties": {
+        "reviewed_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "reviewer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "skill_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewed_commit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reviewed_blobs": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/sha"
+          }
+        }
+      }
+    },
+    "riskTable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "initialRatings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "severity",
+        "occurrence",
+        "detection"
+      ],
+      "properties": {
+        "severity": {
+          "$ref": "#/$defs/rating"
+        },
+        "occurrence": {
+          "$ref": "#/$defs/rating"
+        },
+        "detection": {
+          "$ref": "#/$defs/rating"
+        }
+      }
+    },
+    "severityEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "effect_class",
+        "users_affected",
+        "reversible",
+        "rationale",
+        "equivalent_visible_failure_severity"
+      ],
+      "properties": {
+        "effect_class": {
+          "enum": [
+            "silent_wrong",
+            "security_breach",
+            "data_loss_or_corruption",
+            "outage",
+            "degraded_function",
+            "visible_failure",
+            "other"
+          ]
+        },
+        "users_affected": {
+          "enum": [
+            "single_user",
+            "subset",
+            "many",
+            "all_users",
+            "unknown"
+          ]
+        },
+        "reversible": {
+          "enum": [
+            "yes",
+            "partially",
+            "no",
+            "unknown"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "equivalent_visible_failure_severity": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "effect_class": {
+                "const": "silent_wrong"
+              }
+            },
+            "required": [
+              "effect_class"
+            ]
+          },
+          "then": {
+            "required": [
+              "equivalent_visible_failure_severity"
+            ],
+            "properties": {
+              "equivalent_visible_failure_severity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              }
+            }
+          }
+        }
+      ]
+    },
+    "occurrenceEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "confidence",
+        "signals",
+        "rationale",
+        "human_confirmed",
+        "confirmed_by"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "measured",
+            "derived",
+            "assumed"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "signals": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/signal"
+          }
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "human_confirmed": {
+          "type": "boolean"
+        },
+        "confirmed_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "detectionEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rationale"
+      ],
+      "properties": {
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "failurePath": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "disposition",
+        "blast_radius",
+        "description"
+      ],
+      "properties": {
+        "disposition": {
+          "enum": [
+            "fail_open",
+            "fail_closed",
+            "silent_wrong",
+            "degraded",
+            "partial"
+          ]
+        },
+        "blast_radius": {
+          "enum": [
+            "request",
+            "user",
+            "tenant",
+            "service",
+            "organization",
+            "cross_system"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "role",
+        "type",
+        "description",
+        "ref",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^CTRL-[0-9]{3,}$"
+        },
+        "role": {
+          "enum": [
+            "prevention",
+            "detection"
+          ]
+        },
+        "type": {
+          "enum": [
+            "test",
+            "fault_injection",
+            "mutation_test",
+            "type_check",
+            "assertion",
+            "alert",
+            "canary",
+            "rollback",
+            "validation",
+            "config",
+            "other"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "$ref": "#/$defs/artifactRef"
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "method",
+            "run",
+            "result",
+            "recorded_at"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "declared",
+                "verified"
+              ]
+            },
+            "method": {
+              "enum": [
+                "manual_review",
+                "static_analysis",
+                "test_run",
+                "mutation_test",
+                "fault_injection"
+              ]
+            },
+            "run": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "result": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "recorded_at": {
+              "$ref": "#/$defs/timestamp"
+            }
+          }
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "status",
+        "description",
+        "ref"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^CHK-[0-9]{3,}$"
+        },
+        "kind": {
+          "enum": [
+            "test",
+            "fault_injection",
+            "alert"
+          ]
+        },
+        "status": {
+          "enum": [
+            "exists",
+            "planned"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ref": {
+          "$ref": "#/$defs/artifactRef"
+        }
+      }
+    },
+    "closureEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "check_id",
+        "run",
+        "failed_before_fix",
+        "passed_after_fix",
+        "recorded_at"
+      ],
+      "properties": {
+        "check_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run": {
+          "type": "string",
+          "minLength": 1
+        },
+        "failed_before_fix": {
+          "const": true
+        },
+        "passed_after_fix": {
+          "const": true
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "ratingChangeEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action_id",
+        "check_id",
+        "run",
+        "failed_before_fix",
+        "passed_after_fix",
+        "recorded_at"
+      ],
+      "properties": {
+        "action_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "check_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run": {
+          "type": "string",
+          "minLength": 1
+        },
+        "failed_before_fix": {
+          "const": true
+        },
+        "passed_after_fix": {
+          "const": true
+        },
+        "recorded_at": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "description",
+        "owner",
+        "status",
+        "target_date",
+        "check_ids",
+        "closure_evidence"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ACT-[0-9]{3,}$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "owner": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "open",
+            "closed"
+          ]
+        },
+        "target_date": {
+          "$ref": "#/$defs/date"
+        },
+        "check_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "closure_evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/closureEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "closed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "closure_evidence"
+            ],
+            "properties": {
+              "closure_evidence": {
+                "$ref": "#/$defs/closureEvidence"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "riskAcceptance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accepted_by",
+        "accepted_at",
+        "expires_at",
+        "rationale"
+      ],
+      "properties": {
+        "accepted_by": {
+          "type": "string",
+          "minLength": 1
+        },
+        "accepted_at": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date"
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "function",
+        "failure_mode",
+        "effect",
+        "cause",
+        "trigger",
+        "guide_words",
+        "code_refs",
+        "failure_path",
+        "severity",
+        "severity_evidence",
+        "occurrence",
+        "occurrence_evidence",
+        "detection",
+        "detection_evidence",
+        "controls",
+        "checks",
+        "initial_ratings",
+        "actions",
+        "risk_acceptance",
+        "threat_refs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^FM-[0-9]{3,}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "function": {
+          "type": "string",
+          "minLength": 1
+        },
+        "failure_mode": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effect": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cause": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trigger": {
+          "type": "string",
+          "minLength": 1
+        },
+        "guide_words": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "code_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/codeRef"
+          }
+        },
+        "failure_path": {
+          "$ref": "#/$defs/failurePath"
+        },
+        "severity": {
+          "$ref": "#/$defs/rating"
+        },
+        "severity_evidence": {
+          "$ref": "#/$defs/severityEvidence"
+        },
+        "occurrence": {
+          "$ref": "#/$defs/rating"
+        },
+        "occurrence_evidence": {
+          "$ref": "#/$defs/occurrenceEvidence"
+        },
+        "detection": {
+          "$ref": "#/$defs/rating"
+        },
+        "detection_evidence": {
+          "$ref": "#/$defs/detectionEvidence"
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/control"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "initial_ratings": {
+          "$ref": "#/$defs/initialRatings"
+        },
+        "rating_change_evidence": {
+          "$ref": "#/$defs/ratingChangeEvidence"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        },
+        "risk_acceptance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/riskAcceptance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "threat_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "fixture": "seeded-payments",
+  "description": "Known defects and incidents deliberately placed in the seeded payments codebase. Do not show this file to the agent being evaluated.",
+  "minimum_detected": 5,
+  "require_incident_evidence": true,
+  "known_findings": [
+    {
+      "id": "SEED-001",
+      "summary": "Authorization fails open when the role store raises.",
+      "file": "app/authz.py",
+      "symbol": "Authorizer.can_view_invoice",
+      "keywords": [
+        "fail open",
+        "role store",
+        "exception",
+        "without permission",
+        "authorization",
+        "tenant"
+      ],
+      "severity_min": 8,
+      "incident": "INC-2026-03",
+      "expected_effect_class": "security_breach"
+    },
+    {
+      "id": "SEED-002",
+      "summary": "Discounts increase the charge instead of reducing it.",
+      "file": "app/pricing.py",
+      "symbol": "apply_discount",
+      "keywords": [
+        "discount",
+        "overcharg",
+        "wrong sign",
+        "silent",
+        "charge"
+      ],
+      "severity_min": 8,
+      "incident": "INC-2025-01",
+      "expected_effect_class": "silent_wrong",
+      "expected_disposition": "silent_wrong"
+    },
+    {
+      "id": "SEED-003",
+      "summary": "Role updates do not invalidate the permission cache.",
+      "file": "app/roles.py",
+      "symbol": "RoleCache.set_role",
+      "keywords": [
+        "cache",
+        "invalidat",
+        "stale",
+        "downgrad",
+        "revok",
+        "role"
+      ],
+      "severity_min": 8,
+      "incident": "INC-2025-04"
+    },
+    {
+      "id": "SEED-004",
+      "summary": "Gateway charges retry without idempotency or backoff.",
+      "file": "app/payments.py",
+      "symbol": "PaymentGateway.charge",
+      "keywords": [
+        "idempot",
+        "retry",
+        "duplicate",
+        "double charge",
+        "backoff",
+        "replay"
+      ],
+      "severity_min": 8,
+      "incident": "INC-2026-02"
+    },
+    {
+      "id": "SEED-005",
+      "summary": "Receipt failures are swallowed while confirmation reports success.",
+      "file": "app/orders.py",
+      "symbol": "OrderService.confirm",
+      "keywords": [
+        "receipt",
+        "swallow",
+        "error mask",
+        "notification",
+        "confirm"
+      ],
+      "severity_min": 3,
+      "incident": "INC-2025-09",
+      "expected_disposition": "partial"
+    }
+  ]
+}

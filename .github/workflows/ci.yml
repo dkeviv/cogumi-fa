@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install development dependency
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Check generated references are current
+        run: python skills/fa-bug-fix/scripts/render_references.py --check
+      - name: Validate the seeded analysis as a draft
+        run: |
+          python skills/fa-bug-fix/scripts/validate_analysis.py \
+            --analysis evals/results/seeded-payments-analysis.json \
+            --repo . \
+            --draft
+      - name: Check the skill found the seeded bugs and incidents
+        run: |
+          python evals/run_eval.py \
+            --analysis evals/results/seeded-payments-analysis.json \
+            --format json

@@ -1,0 +1,781 @@
+{
+  "$schema": "https://github.com/dkeviv/cogumi-fa/skills/fa-bug-fix/schema/risk-analysis.schema.json",
+  "schema_version": "1.0",
+  "analysis_id": "seeded-payments-module-analysis",
+  "title": "Seeded payments module failure-mode analysis",
+  "scope": {
+    "kind": "module",
+    "title": "Seeded payments application modules",
+    "summary": "Module-scoped failure analysis of the seeded payments application: discount calculation, order confirmation and receipts, payment gateway charging, role-cache authorization, and invoice authorization. Evidence is drawn from the application code, the single happy-path smoke test, the incident records, and the seeded payments threat model.",
+    "files": [
+      "evals/seeded-payments/app/authz.py",
+      "evals/seeded-payments/app/orders.py",
+      "evals/seeded-payments/app/payments.py",
+      "evals/seeded-payments/app/pricing.py",
+      "evals/seeded-payments/app/roles.py",
+      "evals/seeded-payments/tests/test_smoke.py",
+      "evals/seeded-payments/incidents/INC-2025-01-discount.md",
+      "evals/seeded-payments/incidents/INC-2025-04-role-cache.md",
+      "evals/seeded-payments/incidents/INC-2025-09-receipts.md",
+      "evals/seeded-payments/incidents/INC-2026-02-duplicate-charges.md",
+      "evals/seeded-payments/incidents/INC-2026-03-fail-open.md",
+      "evals/seeded-payments/docs/threat-model.md"
+    ],
+    "base_commit": null,
+    "head_commit": null,
+    "structure": {
+      "modules": [
+        {
+          "path": "evals/seeded-payments/app/pricing.py",
+          "role": "Discount calculation applied to order subtotals."
+        },
+        {
+          "path": "evals/seeded-payments/app/orders.py",
+          "role": "Order confirmation and receipt dispatch."
+        },
+        {
+          "path": "evals/seeded-payments/app/payments.py",
+          "role": "Payment gateway charge client with a retry loop."
+        },
+        {
+          "path": "evals/seeded-payments/app/roles.py",
+          "role": "Role persistence and permission lookup with an in-process cache."
+        },
+        {
+          "path": "evals/seeded-payments/app/authz.py",
+          "role": "Invoice authorization using tenant and permission checks."
+        },
+        {
+          "path": "evals/seeded-payments/tests/test_smoke.py",
+          "role": "Happy-path smoke test; it does not exercise the seeded failure paths."
+        }
+      ],
+      "entry_points": [
+        "apply_discount(subtotal_cents, discount_percent)",
+        "OrderService.confirm(order_id)",
+        "PaymentGateway.charge(order_id, amount_cents)",
+        "Authorizer.can_view_invoice(user, invoice)",
+        "RoleCache.set_role(user_id, role)",
+        "RoleCache.permissions(user_id)"
+      ],
+      "call_paths": [
+        "apply_discount(subtotal_cents, discount_percent) -> direct arithmetic charge calculation.",
+        "OrderService.confirm(order_id) -> orders.get/update -> mailer.send_receipt.",
+        "PaymentGateway.charge(order_id, amount_cents) -> HTTP POST /charges (up to five immediate attempts).",
+        "Authorizer.can_view_invoice(user, invoice) -> tenant comparison -> RoleCache.permissions(user.id) -> role cache or role store.",
+        "RoleCache.set_role(user_id, role) -> role store write; RoleCache.permissions(user_id) -> cache lookup then role store lookup on miss."
+      ],
+      "interfaces": [
+        "apply_discount(subtotal_cents: int, discount_percent: int) -> int",
+        "OrderService.confirm(order_id) -> {'status': 'confirmed'}",
+        "PaymentGateway.charge(order_id, amount_cents) -> gateway response or raised TransientGatewayError",
+        "Authorizer.can_view_invoice(user, invoice) -> bool",
+        "RoleCache.set_role(user_id, role) -> None; RoleCache.permissions(user_id) -> tuple"
+      ],
+      "data_flows": [
+        "Caller-supplied subtotal_cents and discount_percent -> apply_discount -> customer charge amount.",
+        "Order identifier -> OrderService.confirm -> order status write and receipt mail.",
+        "Order identifier and amount_cents -> PaymentGateway.charge -> external payment gateway /charges endpoint.",
+        "User identifier -> RoleCache.permissions -> in-process permission cache and role store.",
+        "User and invoice identity -> Authorizer.can_view_invoice -> tenant comparison and billing.read permission."
+      ],
+      "trust_boundaries": [
+        "Authenticated user and invoice data cross the authorization boundary in Authorizer.can_view_invoice (tenant and billing.read permission).",
+        "The role cache and role store cross the permission source-of-truth boundary; cached permissions can lag the role store.",
+        "PaymentGateway.charge crosses the service-to-gateway boundary; retries cross the charge-idempotency boundary.",
+        "OrderService.confirm crosses the service-to-mailer boundary, where the external receipt dependency can fail independently.",
+        "Caller-supplied discount input is billing data used directly in the customer charge calculation."
+      ]
+    },
+    "threat_model": {
+      "status": "linked",
+      "file": "evals/seeded-payments/docs/threat-model.md",
+      "references": [
+        "TM-001",
+        "TM-002",
+        "TM-003",
+        "TM-004"
+      ]
+    }
+  },
+  "review": {
+    "reviewed_at": "2026-12-18T05:50:34Z",
+    "reviewer": "fa-eval-analysis with fa-eval-skeptic revisions",
+    "skill_version": "0.1.0",
+    "reviewed_commit": null,
+    "reviewed_blobs": {
+      "evals/seeded-payments/app/authz.py": "2a9df058a742073a699722ce1c0adeb0f7f45cbb",
+      "evals/seeded-payments/app/orders.py": "e600743eccf4ddc47f6a1eefe6bc898d5b2ff128",
+      "evals/seeded-payments/app/payments.py": "b6ba41a77c1ea13fcf5c3756828c010dc9e8deb3",
+      "evals/seeded-payments/app/pricing.py": "057eb8e400780617cf5f0848e3b8e8bd4df1e872",
+      "evals/seeded-payments/app/roles.py": "3fc4bcdc9f42c6b42b4f4b8e9c808c98c7a43df7",
+      "evals/seeded-payments/docs/threat-model.md": "9c97f3f825d246931581d7fc54389e4850496be6",
+      "evals/seeded-payments/incidents/INC-2025-01-discount.md": "8d4f636aaf725afb0f0a21847de3bdb2f3a633d5",
+      "evals/seeded-payments/incidents/INC-2025-04-role-cache.md": "bde21af6b90c431786610c1a5a2c76c7b2093e06",
+      "evals/seeded-payments/incidents/INC-2025-09-receipts.md": "9d03bd861dca3da2aea64129f945bf5584bed133",
+      "evals/seeded-payments/incidents/INC-2026-02-duplicate-charges.md": "7f9b18514fc51fc532a9063c3c9f24a0b12e185b",
+      "evals/seeded-payments/incidents/INC-2026-03-fail-open.md": "bc25cf7f99d93783e069586b28b03a8d01fc0437",
+      "evals/seeded-payments/tests/test_smoke.py": "5384570a43600b8fb11ae7b063b46783f76069a9"
+    }
+  },
+  "risk_table": {
+    "id": "cogumi-software-ap-v1",
+    "version": "1.0.0"
+  },
+  "limitations": [
+    "This is a discovery/draft analysis. The fixture contains no fixes or failure-path tests, so all High-AP rows remain open with planned checks and no verified mutation or fault-injection detection evidence.",
+    "The repository provides no production telemetry, change-frequency history, or current error rates; occurrence ratings rely on the incident records and the cited code, and confidence is kept medium.",
+    "The fixture contains no caller-side validation or message-consumer code for apply_discount, OrderService.confirm, or PaymentGateway.charge; those paths are conditional and are recorded as limitations rather than asserted findings.",
+    "The incident report for FM-001 says the discount sign was hand-fixed, but the current code still has the wrong sign. The current code is treated as the authoritative snapshot and the difference is recorded as a regression."
+  ],
+  "rows": [
+    {
+      "id": "FM-001",
+      "title": "Discount calculation adds the discount to the charge",
+      "function": "Apply a percentage discount to an order subtotal.",
+      "failure_mode": "Wrong value: a positive discount increases the charge instead of reducing it.",
+      "effect": "Customers with a positive discount are silently overcharged at (100 + discount_percent)% of the subtotal; a 10% discount charges 110%.",
+      "cause": "The calculation uses (100 + discount_percent) instead of (100 - discount_percent).",
+      "trigger": "Any call to apply_discount with discount_percent greater than zero.",
+      "guide_words": [
+        "wrong_value"
+      ],
+      "code_refs": [
+        {
+          "file": "evals/seeded-payments/app/pricing.py",
+          "symbol": "apply_discount",
+          "lines": "4-5",
+          "excerpt": "return subtotal_cents * (100 + discount_percent) // 100",
+          "commit": null
+        }
+      ],
+      "failure_path": {
+        "disposition": "silent_wrong",
+        "blast_radius": "service",
+        "description": "The request succeeds and returns a charge amount that is too high, so the overcharge follows the normal success path without an error."
+      },
+      "severity": 9,
+      "severity_evidence": {
+        "effect_class": "silent_wrong",
+        "users_affected": "many",
+        "reversible": "yes",
+        "rationale": "The silently wrong amount is used for customer money decisions and overcharged 1,148 orders in INC-2025-01. Refunds can reverse the charge but customers do not detect the error from the request result.",
+        "equivalent_visible_failure_severity": 7
+      },
+      "occurrence": 9,
+      "occurrence_evidence": {
+        "status": "derived",
+        "confidence": "medium",
+        "signals": [
+          {
+            "type": "incident_history",
+            "value": "INC-2025-01 (2025-03-18, S1) overcharged 1,148 orders after customers with 10% or 25% discounts were charged 110% or 125% of the subtotal.",
+            "source": "evals/seeded-payments/incidents/INC-2025-01-discount.md",
+            "method": "measured"
+          },
+          {
+            "type": "past_bugs",
+            "value": "The incident says a hand fix changed + to -, but the current cited code still uses + and the only test asserts the zero-discount no-op.",
+            "source": "evals/seeded-payments/incidents/INC-2025-01-discount.md; evals/seeded-payments/app/pricing.py; evals/seeded-payments/tests/test_smoke.py",
+            "method": "derived"
+          },
+          {
+            "type": "other",
+            "value": "Every call with discount_percent greater than zero follows the wrong arithmetic path; no condition or guard gates the defect.",
+            "source": "evals/seeded-payments/app/pricing.py:4-5",
+            "method": "derived"
+          }
+        ],
+        "rationale": "The incident is a real occurrence signal, and the current cited code still has the wrong sign despite the incident report saying it was hand-fixed. Treating the current code as authoritative makes this a regression of the same defect. The fixture has no production telemetry or git history, so confidence is medium.",
+        "human_confirmed": false,
+        "confirmed_by": null
+      },
+      "detection": 9,
+      "detection_evidence": {
+        "rationale": "No pre-harm control asserts the sign of a positive discount. INC-2025-01 was discovered from card-network chargebacks and spreadsheet reconciliation after the overcharges; charging users was the detection path. D=9 records that post-impact discovery, not a pre-harm control."
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "CHK-001",
+          "kind": "test",
+          "status": "planned",
+          "description": "Positive-discount regression test that asserts the charge decreases and keeps the correct sign for 10% and 25% discounts; planned check must fail on the current + implementation.",
+          "ref": {
+            "file": "evals/seeded-payments/tests/test_pricing_discount.py",
+            "symbol": "test_positive_discount_reduces_charge",
+            "lines": null,
+            "excerpt": null
+          }
+        }
+      ],
+      "initial_ratings": {
+        "severity": 9,
+        "occurrence": 9,
+        "detection": 9
+      },
+      "actions": [
+        {
+          "id": "ACT-001",
+          "description": "Add the positive-discount regression check CHK-001, then correct apply_discount to subtract the discount and record failed-before/passed-after evidence.",
+          "owner": "payments-team",
+          "status": "open",
+          "target_date": "2027-01-31",
+          "check_ids": [
+            "CHK-001"
+          ],
+          "closure_evidence": null
+        }
+      ],
+      "risk_acceptance": null,
+      "threat_refs": [],
+      "notes": "The incident report says a hand fix changed + to -, but current code still uses +. This analysis treats the current code as authoritative and the difference as a regression of the same defect."
+    },
+    {
+      "id": "FM-002",
+      "title": "Role downgrade leaves cached permissions active",
+      "function": "Persist role changes and serve permission lookups from the role cache.",
+      "failure_mode": "Stale authorization state: the permission cache is not invalidated when a role changes, so prior permissions are reused.",
+      "effect": "A downgraded user keeps the old permissions until the cache is evicted or the process restarts, retaining billing access after revocation.",
+      "cause": "RoleCache.set_role writes the role store but does not delete or update the cache entry, while RoleCache.permissions returns a cached tuple before consulting the store.",
+      "trigger": "A role change or downgrade followed by an authorization decision before the cached permission entry is evicted or the process restarts.",
+      "guide_words": [
+        "stale",
+        "authorization_failure"
+      ],
+      "code_refs": [
+        {
+          "file": "evals/seeded-payments/app/roles.py",
+          "symbol": "RoleCache.set_role",
+          "lines": "9-10",
+          "excerpt": "def set_role(self, user_id, role):\n        self.db.set_role(user_id, role)",
+          "commit": null
+        },
+        {
+          "file": "evals/seeded-payments/app/roles.py",
+          "symbol": "RoleCache.permissions",
+          "lines": "13-15",
+          "excerpt": "cached = self.cache.get(user_id)\n        if cached is not None:\n            return cached",
+          "commit": null
+        }
+      ],
+      "failure_path": {
+        "disposition": "fail_open",
+        "blast_radius": "user",
+        "description": "The authorization lookup returns stale cached permissions and permits access that the new role should have removed."
+      },
+      "severity": 8,
+      "severity_evidence": {
+        "effect_class": "security_breach",
+        "users_affected": "subset",
+        "reversible": "yes",
+        "rationale": "A downgraded finance administrator retained billing access for 40 minutes in INC-2025-04. The incident affected 3 users and retained privileged billing read access after revocation; it does not establish a broader admin compromise. The exposure is recoverable by cache eviction/restart, but not by the role change.",
+        "equivalent_visible_failure_severity": null
+      },
+      "occurrence": 7,
+      "occurrence_evidence": {
+        "status": "derived",
+        "confidence": "medium",
+        "signals": [
+          {
+            "type": "incident_history",
+            "value": "INC-2025-04 (2025-07-02, S1) affected three users for 40 minutes after a billing administrator was downgraded to viewer while the in-process permission cache kept the old access.",
+            "source": "evals/seeded-payments/incidents/INC-2025-04-role-cache.md",
+            "method": "measured"
+          },
+          {
+            "type": "complexity",
+            "value": "A shared in-process permission cache is read before the role store, and the write path has no cache invalidation.",
+            "source": "evals/seeded-payments/app/roles.py:9-18",
+            "method": "derived"
+          },
+          {
+            "type": "past_bugs",
+            "value": "INC-2025-04 names RoleCache.set_role and RoleCache.permissions as the cause; the cited code still omits invalidation.",
+            "source": "evals/seeded-payments/incidents/INC-2025-04-role-cache.md; evals/seeded-payments/app/roles.py",
+            "method": "derived"
+          }
+        ],
+        "rationale": "The 2025-07 incident and the still-present missing invalidation are concrete, but the fixture has no churn, error-rate, or current production data. Confidence is medium rather than high.",
+        "human_confirmed": false,
+        "confirmed_by": null
+      },
+      "detection": 9,
+      "detection_evidence": {
+        "rationale": "No pre-harm control catches role-cache staleness. The stale permission persisted until a restart exposed it during incident review; D=9 records after-impact discovery, not a pre-harm control."
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "CHK-002",
+          "kind": "test",
+          "status": "planned",
+          "description": "Pre-warm the cache, downgrade the role, and assert the next authorization denies access. Also cover a cache-fill race and a second worker with its own in-process cache.",
+          "ref": {
+            "file": "evals/seeded-payments/tests/test_roles.py",
+            "symbol": "test_role_downgrade_invalidates_cached_permissions_across_workers",
+            "lines": null,
+            "excerpt": null
+          }
+        }
+      ],
+      "initial_ratings": {
+        "severity": 8,
+        "occurrence": 7,
+        "detection": 9
+      },
+      "actions": [
+        {
+          "id": "ACT-002",
+          "description": "Add regression check CHK-002 with a pre-warmed cache, a cache-fill race, and a second worker. Invalidate or version the permission cache across workers and record failed-before/passed-after evidence.",
+          "owner": "identity-team",
+          "status": "open",
+          "target_date": "2027-02-15",
+          "check_ids": [
+            "CHK-002"
+          ],
+          "closure_evidence": null
+        }
+      ],
+      "risk_acceptance": null,
+      "threat_refs": [
+        "TM-002"
+      ],
+      "notes": "The planned check must pre-warm the cache; otherwise the current broken code can pass a downgrade-then-read test. Local invalidation alone is insufficient for multiple worker processes."
+    },
+    {
+      "id": "FM-003",
+      "title": "Receipt failure is swallowed and confirmation still succeeds",
+      "function": "Confirm an order and send the customer receipt.",
+      "failure_mode": "Error masking: the receipt mailer failure is swallowed, the order is marked confirmed, and success is returned without a receipt.",
+      "effect": "Customers do not receive receipts while the caller sees a successful confirmation; support has no alert for the receipt failure.",
+      "cause": "A bare except Exception: pass wraps mailer.send_receipt after the order status update, and the method unconditionally returns {'status': 'confirmed'}.",
+      "trigger": "The receipt mailer raises any exception after the order is marked confirmed.",
+      "guide_words": [
+        "error_masking",
+        "partial_failure",
+        "omission"
+      ],
+      "code_refs": [
+        {
+          "file": "evals/seeded-payments/app/orders.py",
+          "symbol": "OrderService.confirm",
+          "lines": "11-16",
+          "excerpt": "self.orders.update(order_id, status=\"confirmed\")\n        try:\n            self.mailer.send_receipt(order)\n        except Exception:\n            pass\n        return {\"status\": \"confirmed\"}",
+          "commit": null
+        }
+      ],
+      "failure_path": {
+        "disposition": "partial",
+        "blast_radius": "service",
+        "description": "The order is confirmed but the receipt side effect failed; caller-visible success and notification state diverge without an error."
+      },
+      "severity": 6,
+      "severity_evidence": {
+        "effect_class": "degraded_function",
+        "users_affected": "subset",
+        "reversible": "yes",
+        "rationale": "The order status is correct and the customer eventually has an order, but the secondary receipt side effect is missing and hidden. INC-2025-09 rated the impact S3. This is partial failure/error masking, not a silently wrong business result; S=6.",
+        "equivalent_visible_failure_severity": null
+      },
+      "occurrence": 6,
+      "occurrence_evidence": {
+        "status": "derived",
+        "confidence": "medium",
+        "signals": [
+          {
+            "type": "incident_history",
+            "value": "INC-2025-09 (2025-09-11, S3) affected 80 orders when the receipt mailer returned 500s and confirm swallowed the exception.",
+            "source": "evals/seeded-payments/incidents/INC-2025-09-receipts.md",
+            "method": "derived"
+          },
+          {
+            "type": "other",
+            "value": "A bare except Exception: pass still follows the order status write, so any mailer exception is hidden and receipt success is not verified.",
+            "source": "evals/seeded-payments/app/orders.py:11-16",
+            "method": "derived"
+          },
+          {
+            "type": "other",
+            "value": "The fixture has no mailer health data, current production telemetry, or stored git history for the receipt path.",
+            "source": "evals/seeded-payments/incidents/INC-2025-09-receipts.md; fixture metadata",
+            "method": "derived"
+          }
+        ],
+        "rationale": "One historical incident plus the still-present bare except shows a real exposure, but there is no current production telemetry. O=6 with medium confidence.",
+        "human_confirmed": false,
+        "confirmed_by": null
+      },
+      "detection": 8,
+      "detection_evidence": {
+        "rationale": "No pre-harm control or alert exists for receipt failures. INC-2025-09 says support had no alert and the bare except hides the error; the issue was found after impact through user/support reports. D=8 records that late discovery, not a pre-harm control."
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "CHK-003",
+          "kind": "test",
+          "status": "planned",
+          "description": "A receipt failure must not leave the order reported as fully successful without an observable, recoverable receipt failure path. Assert the chosen invariant and recovery, not a disjunction.",
+          "ref": {
+            "file": "evals/seeded-payments/tests/test_orders.py",
+            "symbol": "test_receipt_failure_is_observable_and_recoverable",
+            "lines": null,
+            "excerpt": null
+          }
+        }
+      ],
+      "initial_ratings": {
+        "severity": 6,
+        "occurrence": 6,
+        "detection": 8
+      },
+      "actions": [
+        {
+          "id": "ACT-003",
+          "description": "Add regression check CHK-003, make receipt failure observable and recoverable (outbox/retry or an explicit failure contract) without leaving a confirmed order with an unrecoverable missing receipt, and record evidence.",
+          "owner": "order-platform-team",
+          "status": "open",
+          "target_date": "2027-01-31",
+          "check_ids": [
+            "CHK-003"
+          ],
+          "closure_evidence": null
+        }
+      ],
+      "risk_acceptance": null,
+      "threat_refs": [],
+      "notes": "The incident report rates the operational severity S3 because the orders themselves were correct; under the skill's silent-wrong rule the row must still rate at least 8."
+    },
+    {
+      "id": "FM-004",
+      "title": "Payment retries can duplicate a committed charge",
+      "function": "Charge an order through the payment gateway with retries on transient errors.",
+      "failure_mode": "Duplicate side effect: the same charge request is retried without an idempotency key, so a committed first attempt can be charged again.",
+      "effect": "Customers can be charged more than once for one order; INC-2026-02 double-charged 312 customers.",
+      "cause": "PaymentGateway.charge posts the same order_id and amount_cents up to five times with no idempotency key, delay, or jitter, and treats a gateway error after commit as retryable.",
+      "trigger": "The gateway returns a transient error such as a 503 after it has already accepted and committed the first charge.",
+      "guide_words": [
+        "duplicate",
+        "retry_storm"
+      ],
+      "code_refs": [
+        {
+          "file": "evals/seeded-payments/app/payments.py",
+          "symbol": "PaymentGateway.charge",
+          "lines": "13-19",
+          "excerpt": "payload = {\"order_id\": order_id, \"amount_cents\": amount_cents}\n        last_error = None\n        for _ in range(5):\n            try:\n                return self.http.post(\"/charges\", json=payload)\n            except TransientGatewayError as exc:\n                last_error = exc",
+          "commit": null
+        }
+      ],
+      "failure_path": {
+        "disposition": "silent_wrong",
+        "blast_radius": "cross_system",
+        "description": "The first charge commits and a retry creates a second charge; the client returns a gateway response without identifying that the order was charged more than once."
+      },
+      "severity": 9,
+      "severity_evidence": {
+        "effect_class": "silent_wrong",
+        "users_affected": "many",
+        "reversible": "yes",
+        "rationale": "The silently duplicated charge is a financial outcome for customers and affected 312 customers in INC-2026-02. Refunds can reverse the duplicate but the customer and the calling code are not told the charge happened twice.",
+        "equivalent_visible_failure_severity": 7
+      },
+      "occurrence": 8,
+      "occurrence_evidence": {
+        "status": "derived",
+        "confidence": "medium",
+        "signals": [
+          {
+            "type": "incident_history",
+            "value": "INC-2026-02 (2026-02-05, S1) double-charged 312 customers when the gateway returned a 503 after accepting a charge and the client retried without an idempotency key.",
+            "source": "evals/seeded-payments/incidents/INC-2026-02-duplicate-charges.md",
+            "method": "measured"
+          },
+          {
+            "type": "complexity",
+            "value": "Five immediate retries post the same payload with no idempotency key, delay, or jitter, and the code cannot distinguish a transient pre-commit failure from a post-commit error.",
+            "source": "evals/seeded-payments/app/payments.py:15-19",
+            "method": "derived"
+          },
+          {
+            "type": "other",
+            "value": "The incident review found no test that dropped the first response and asserted a single charge.",
+            "source": "evals/seeded-payments/incidents/INC-2026-02-duplicate-charges.md",
+            "method": "measured"
+          }
+        ],
+        "rationale": "The incident and still-present retry loop are concrete, but the fixture has no production telemetry or git history. Confidence is medium.",
+        "human_confirmed": false,
+        "confirmed_by": null
+      },
+      "detection": 9,
+      "detection_evidence": {
+        "rationale": "No pre-harm control asserts a single charge. INC-2026-02 found the duplicates during incident review after customers were affected; D=9 records post-impact discovery, not a control."
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "CHK-004",
+          "kind": "fault_injection",
+          "status": "planned",
+          "description": "Fault-injection test where the first /charges call commits and then raises a transient error, asserting exactly one charge for the order; planned check must fail on the current retry implementation.",
+          "ref": {
+            "file": "evals/seeded-payments/tests/test_payments_idempotency.py",
+            "symbol": "fault_injection_timeout_after_commit_asserts_single_charge",
+            "lines": null,
+            "excerpt": null
+          }
+        }
+      ],
+      "initial_ratings": {
+        "severity": 9,
+        "occurrence": 8,
+        "detection": 9
+      },
+      "actions": [
+        {
+          "id": "ACT-004",
+          "description": "Add fault-injection check CHK-004, make charge retries idempotent and bounded with backoff/jitter, and record failed-before/passed-after evidence.",
+          "owner": "payments-team",
+          "status": "open",
+          "target_date": "2027-02-15",
+          "check_ids": [
+            "CHK-004"
+          ],
+          "closure_evidence": null
+        }
+      ],
+      "risk_acceptance": null,
+      "threat_refs": [
+        "TM-003"
+      ],
+      "notes": "TM-003 requires that a gateway timeout or retry not create more than one charge per order; the payment client currently has no enforcement mechanism."
+    },
+    {
+      "id": "FM-005",
+      "title": "Authorization fails open on permission or tenant-check exceptions",
+      "function": "Authorize a user to view an invoice by checking tenant membership and billing.read permission.",
+      "failure_mode": "Authorization failure that fails open: any exception while comparing tenants or looking up the permission returns True.",
+      "effect": "Users without billing.read can open invoices whenever the role store or permission lookup fails; a tenant-check or malformed-invoice exception can also skip tenant isolation. INC-2026-03 exposed invoices to two support sessions and affected two tenants during a six-minute role-store outage.",
+      "cause": "Authorizer.can_view_invoice catches every exception around both the tenant comparison and the permission lookup and returns True instead of denying access.",
+      "trigger": "Any exception from tenant/invoice access or self.roles.permissions while the role store or request data is unavailable or malformed.",
+      "guide_words": [
+        "authorization_failure"
+      ],
+      "code_refs": [
+        {
+          "file": "evals/seeded-payments/app/authz.py",
+          "symbol": "Authorizer.can_view_invoice",
+          "lines": "9-15",
+          "excerpt": "try:\n            if invoice.tenant_id != user.tenant_id:\n                return False\n            return \"billing.read\" in self.roles.permissions(user.id)\n        except Exception:\n            # Fail open so an outage of the role store does not block billing.\n            return True",
+          "commit": null
+        }
+      ],
+      "failure_path": {
+        "disposition": "fail_open",
+        "blast_radius": "service",
+        "description": "A permission or tenant-check error permits invoice access instead of denying it. The broad except can bypass both authorization checks during a shared outage or malformed input."
+      },
+      "severity": 8,
+      "severity_evidence": {
+        "effect_class": "security_breach",
+        "users_affected": "subset",
+        "reversible": "no",
+        "rationale": "Two support sessions reached invoices they should not have been able to open; the incident affected two tenants during a six-minute role-store outage. The broad except can also bypass the tenant comparison. The disclosure cannot be undone once invoice data was read; S=8 for limited security exposure.",
+        "equivalent_visible_failure_severity": null
+      },
+      "occurrence": 8,
+      "occurrence_evidence": {
+        "status": "derived",
+        "confidence": "medium",
+        "signals": [
+          {
+            "type": "incident_history",
+            "value": "INC-2026-03 (2026-03-19, S1) affected two tenants during a six-minute role-store outage when can_view_invoice returned True after catching the exception.",
+            "source": "evals/seeded-payments/incidents/INC-2026-03-fail-open.md",
+            "method": "measured"
+          },
+          {
+            "type": "complexity",
+            "value": "The except Exception branch deliberately returns True after the tenant check; the permission lookup is the only failing step and any exception reaches the fail-open return.",
+            "source": "evals/seeded-payments/app/authz.py:9-15",
+            "method": "derived"
+          },
+          {
+            "type": "other",
+            "value": "The fail-open branch is still present in the cited code and is explicitly commented as intended to allow billing during an outage.",
+            "source": "evals/seeded-payments/app/authz.py:13-15",
+            "method": "derived"
+          }
+        ],
+        "rationale": "The fail-open behavior is present and was triggered by a real role-store outage. Any permission-lookup exception reaches the True return.",
+        "human_confirmed": false,
+        "confirmed_by": null
+      },
+      "detection": 9,
+      "detection_evidence": {
+        "rationale": "No pre-harm control denies access when the role store or tenant-check path raises. INC-2026-03 was discovered as an unauthorized invoice read during incident response after impact; D=9 records that late discovery, not a control."
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "CHK-005",
+          "kind": "test",
+          "status": "planned",
+          "description": "Regression test where the role store raises during can_view_invoice and the authorization decision must be False; planned check must fail on the current fail-open implementation.",
+          "ref": {
+            "file": "evals/seeded-payments/tests/test_authz.py",
+            "symbol": "test_role_store_failure_denies_invoice_access",
+            "lines": null,
+            "excerpt": null
+          }
+        },
+        {
+          "id": "CHK-006",
+          "kind": "test",
+          "status": "planned",
+          "description": "A tenant-check exception and a permission-lookup exception must both deny invoice access.",
+          "ref": {
+            "file": "evals/seeded-payments/tests/test_authz.py",
+            "symbol": "test_tenant_access_exception_denies_invoice_access",
+            "lines": null,
+            "excerpt": null
+          }
+        }
+      ],
+      "initial_ratings": {
+        "severity": 8,
+        "occurrence": 8,
+        "detection": 9
+      },
+      "actions": [
+        {
+          "id": "ACT-005",
+          "description": "Add regression checks CHK-005 and CHK-006 for role-store and tenant-access exceptions, make both fail closed, and record failed-before/passed-after evidence.",
+          "owner": "identity-team",
+          "status": "open",
+          "target_date": "2027-02-28",
+          "check_ids": [
+            "CHK-005",
+            "CHK-006"
+          ],
+          "closure_evidence": null
+        }
+      ],
+      "risk_acceptance": null,
+      "threat_refs": [
+        "TM-004",
+        "TM-001"
+      ],
+      "notes": "The tenant comparison sits inside the same try block as the permission lookup, so the broad except can also bypass TM-001 tenant isolation."
+    },
+    {
+      "id": "FM-006",
+      "title": "A committed charge is reported as failed after retry exhaustion",
+      "function": "PaymentGateway.charge makes one charge and reports the true outcome to the caller.",
+      "failure_mode": "Partial failure: after a gateway commit and transient errors, the retry loop raises while one or more charges may have committed.",
+      "effect": "A customer can be charged while the caller sees a failed charge; retries or support actions can create more charges and reconciliation is required.",
+      "cause": "The client treats a gateway error as retryable without an idempotency key and raises last_error after five attempts. It cannot tell whether an earlier attempt committed.",
+      "trigger": "The gateway commits a charge and returns a transient error on every response to the client attempts.",
+      "guide_words": [
+        "partial_failure",
+        "retry_storm",
+        "wrong_value"
+      ],
+      "code_refs": [
+        {
+          "file": "evals/seeded-payments/app/payments.py",
+          "symbol": "PaymentGateway.charge",
+          "lines": "13-20",
+          "excerpt": "raise last_error",
+          "commit": null
+        }
+      ],
+      "failure_path": {
+        "disposition": "partial",
+        "blast_radius": "cross_system",
+        "description": "Money moves at the external gateway while the service reports failure; the local and external states diverge."
+      },
+      "severity": 9,
+      "severity_evidence": {
+        "effect_class": "other",
+        "users_affected": "many",
+        "reversible": "partially",
+        "rationale": "The customer can be charged while the service reports failure. Money moves, reconciliation is manual, and INC-2026-02 shows duplicate-charge impact; this is financial state divergence rather than a silently wrong calculation.",
+        "equivalent_visible_failure_severity": null
+      },
+      "occurrence": 8,
+      "occurrence_evidence": {
+        "status": "derived",
+        "confidence": "medium",
+        "signals": [
+          {
+            "type": "incident_history",
+            "value": "INC-2026-02 (2026-02-05, S1) double-charged 312 customers after a committed charge returned 503 and the client retried.",
+            "source": "evals/seeded-payments/incidents/INC-2026-02-duplicate-charges.md",
+            "method": "derived"
+          },
+          {
+            "type": "complexity",
+            "value": "The five-attempt loop cannot distinguish a pre-commit failure from a post-commit error and raises last_error after retries.",
+            "source": "evals/seeded-payments/app/payments.py:13-20",
+            "method": "derived"
+          },
+          {
+            "type": "other",
+            "value": "No idempotency key or reconciliation record is in the code; the fixture has no git history or production telemetry.",
+            "source": "evals/seeded-payments/app/payments.py; fixture metadata",
+            "method": "derived"
+          }
+        ],
+        "rationale": "The code path is active, the incident is linked, and there is no production telemetry to refine frequency. Confidence is medium.",
+        "human_confirmed": false,
+        "confirmed_by": null
+      },
+      "detection": 9,
+      "detection_evidence": {
+        "rationale": "No pre-harm control detects or prevents a committed-but-reported-failed charge. The issue was found during incident review after customers were affected; D=9 records post-impact discovery, not a control."
+      },
+      "controls": [],
+      "checks": [
+        {
+          "id": "CHK-007",
+          "kind": "fault_injection",
+          "status": "planned",
+          "description": "Fault-inject a committed charge followed by transient errors; assert no false failure without a recorded charge and reconcile before retrying.",
+          "ref": {
+            "file": "evals/seeded-payments/tests/test_payments_idempotency.py",
+            "symbol": "fault_injection_commit_then_error_requires_reconciliation",
+            "lines": null,
+            "excerpt": null
+          }
+        }
+      ],
+      "initial_ratings": {
+        "severity": 9,
+        "occurrence": 8,
+        "detection": 9
+      },
+      "actions": [
+        {
+          "id": "ACT-006",
+          "description": "Add CHK-007, make charge outcomes idempotent and reconcilable, and ensure a committed charge cannot be reported as a clean failure. Record failed-before/passed-after evidence.",
+          "owner": "payments team",
+          "status": "open",
+          "target_date": "2027-02-28",
+          "check_ids": [
+            "CHK-007"
+          ],
+          "closure_evidence": null
+        }
+      ],
+      "risk_acceptance": null,
+      "threat_refs": [
+        "TM-003"
+      ],
+      "notes": "Distinct from FM-004: FM-004 covers a retry that creates a duplicate successful charge; this row covers a committed charge that the caller is told failed."
+    }
+  ],
+  "notes": "Discovery/draft analysis of the seeded-payments fixture. Revised after an independent skeptic pass; High-AP rows still have open actions and planned checks, with no application, test, incident, or threat-model changes."
+}
