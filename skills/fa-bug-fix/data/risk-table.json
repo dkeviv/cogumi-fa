@@ -1,6 +1,6 @@
 {
   "table_id": "cogumi-software-ap-v1",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Cogumi software action-priority table",
   "provenance": {
     "status": "project-defined",
@@ -153,7 +153,7 @@
       "production_error_rate": "Observed errors, retries, timeouts, duplicate effects, or failed requests for the affected operation.",
       "other": "Any other concrete evidence, with the reason it matters."
     },
-    "assumption_rule": "If production data, defect history, or incident evidence is unavailable, set status to assumed, record a confidence level, and require a human to confirm it with human_confirmed true and confirmed_by. Never invent metrics, incident counts, or past bugs."
+    "assumption_rule": "Never assume a code or repository fact; look it up. If production data, unobservable defect history, or incident evidence is unavailable, set status to assumed, record a confidence level, and require a human to confirm it with human_confirmed true and confirmed_by. Never invent metrics, incident counts, or past bugs."
   },
   "detection": {
     "label": "Detection (D)",
@@ -162,19 +162,19 @@
     "scale": {
       "1": {
         "label": "Almost certain before release",
-        "criteria": "A required compile-time, type, validation, or test control directly asserts this failure path before merge or release. A mutation or fault-injection run verifies the control catches it."
+        "criteria": "An existing required compile-time, type, validation, or test control directly asserts this failure path before merge or release, and its effectiveness is already established by the project's verification workflow."
       },
       "2": {
         "label": "Very high",
-        "criteria": "A required automated test fails on this failure path, or a mandatory gate blocks release; mutation or fault-injection confirms the test catches the failure."
+        "criteria": "An existing required automated test fails on this failure path, or a mandatory gate blocks release, and existing verification confirms the test catches the failure."
       },
       "3": {
         "label": "High",
-        "criteria": "Automated tests exercise the path and assert the important outcome, but some edge cases or environments can escape; review and tests are required."
+        "criteria": "Existing automated tests exercise the path and assert the important outcome, but some edge cases or environments can escape; review and tests are required."
       },
       "4": {
         "label": "Moderately high",
-        "criteria": "Tests exist but do not reliably cover this specific failure path; type checks or assertions catch some variants, not all."
+        "criteria": "Existing tests do not reliably cover this specific failure path; type checks or assertions catch some variants, not all."
       },
       "5": {
         "label": "Moderate",
@@ -201,15 +201,7 @@
         "criteria": "No control exists or is planned; the failure can persist unnoticed."
       }
     },
-    "rating_rule": "Rate only controls that exist and resolve to real code or configuration. Future or proposed controls belong in actions; they cannot lower D. Detection means caught before users are harmed, not merely observed afterward.",
-    "high_risk_rule": {
-      "ap": "H",
-      "methods": [
-        "mutation_test",
-        "fault_injection"
-      ],
-      "statement": "A High-AP row must include a verified control whose evidence method is mutation_test or fault_injection, showing that the detection control catches the failure path. A planned test does not satisfy this gate."
-    }
+    "rating_rule": "Rate only controls that exist and resolve to real code or configuration. Tests count as controls only when they already exist; creating tests, mutation tests, or fault injection belongs to the separate TDD workflow. Future or proposed controls belong in actions and cannot lower D. Detection means caught before users are harmed, not merely observed afterward."
   },
   "action_priority": {
     "label": "Action Priority (AP)",
@@ -218,12 +210,12 @@
       "H": {
         "label": "High",
         "rank": 3,
-        "action": "Must reduce risk with an assigned action and verified evidence. A named check must map to the row."
+        "action": "Must identify a risk-reducing action with an owner. Verification belongs to the project's TDD/verification workflow."
       },
       "M": {
         "label": "Medium",
         "rank": 2,
-        "action": "Should reduce risk or record a time-boxed risk acceptance with an owner and rationale. A named check must map to the row."
+        "action": "Should identify a risk-reducing action or record a time-boxed risk acceptance with an owner and rationale."
       },
       "L": {
         "label": "Low",

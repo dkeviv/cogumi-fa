@@ -37,19 +37,21 @@ Inputs:
 4. **Occurrence.** Is there real change-frequency, defect, incident, complexity,
    dependency, or production-error evidence? Does each claim have a source a
    reviewer can inspect? Is anything guessed without `assumed`, confidence, and
-   a named human confirmation? Is evidence invented?
+   a named human confirmation? Is a code or repository fact assumed? Is
+   evidence invented?
 5. **Detection.** Does each claimed control actually exist and hit this failure
    path? Is its assertion meaningful? Would the alert be actionable and owned?
-   Is canary or rollback counted as detection before user harm? For High rows,
-   was a mutation test or fault-injection run actually executed and recorded?
-   Would the control fail if the bug were reintroduced?
+   Is canary or rollback counted as detection before user harm? Are existing
+   tests counted only when they already exist and actually exercise the failure
+   path? Is this skill asking for test creation, invented test names, or
+   pass/fail evidence that belongs to TDD?
 6. **Failure path and blast radius.** Does the row say fail open or fail closed
    and why? Is the damage spread underestimated across users, tenants, services,
    data, or downstream systems?
-7. **Actions and checks.** Does every High/Medium row map to a named test,
-   fault-injection case, or alert? Does a planned check have an open action?
-   Is an action specific, owned, and measurable? Is closure evidence real?
-   Does any rating change lack failed-before/pass-after evidence?
+7. **Actions and risk acceptance.** Does every High row have a specific, owned,
+   risk-reducing action? Does every Medium row have an action or a time-boxed
+   acceptance with an owner, rationale, and future expiry? Is anything in this
+   analysis prescribing tests or claiming test results?
 8. **Freshness and honesty.** Is any cited file changed after the recorded
    review? Are there limitations, unread paths, or unverified assumptions that
    the analysis hides?
@@ -62,8 +64,8 @@ Be specific and adversarial. Use row IDs.
   strict gate. Include exact file/symbol evidence for a missing failure mode.
 - **Rating challenges:** row, current rating, proposed rating or range, and the
   concrete evidence for the change.
-- **Evidence challenges:** claims that are unsupported, stale, optimistic, or
-  copied from a plan rather than an executed check.
+- **Evidence challenges:** claims that are unsupported, stale, optimistic,
+  assumed without human confirmation, or copied from a plan.
 - **Suggested missing rows:** function, failure mode, cause, effect, guide word,
   code reference, urgency, and why the current analysis missed it.
 - **Optional improvements:** lower-priority gaps that do not block the gate.

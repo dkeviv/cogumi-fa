@@ -7,7 +7,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -65,7 +65,7 @@ def render(analysis: Dict[str, Any], table: Dict[str, Any]) -> str:
         "",
         "## Risk register",
         "",
-        "| Row | Failure mode | Guide words | S | O | D | AP | RPN (secondary) | Checks | Open actions |",
+        "| Row | Failure mode | Guide words | S | O | D | AP | RPN (secondary) | Controls | Open actions |",
         "|---|---|---|---:|---:|---:|---|---:|---|---|",
     ]
     for row in ranked:
@@ -83,7 +83,7 @@ def render(analysis: Dict[str, Any], table: Dict[str, Any]) -> str:
                     str(row["detection"]),
                     f"**{ap}**",
                     str(fa_core.rpn(ratings(row))),
-                    str(len(row["checks"])),
+                    str(len(row["controls"])),
                     str(open_actions),
                 ]
             )
@@ -114,12 +114,13 @@ def render(analysis: Dict[str, Any], table: Dict[str, Any]) -> str:
             ),
             "",
         ]
-        if row["checks"]:
-            lines.append("Checks:")
-            for check in row["checks"]:
+        if row["controls"]:
+            lines.append("Controls:")
+            for control in row["controls"]:
                 lines.append(
-                    f"- `{check['id']}` ({check['kind']}, {check['status']}): "
-                    f"{check['ref']['file']}::{check['ref']['symbol']}"
+                    f"- `{control['id']}` ({control['role']}, {control['type']}): "
+                    f"{control['description']} — {control['ref']['file']}::"
+                    f"{control['ref']['symbol']}"
                 )
             lines.append("")
         if row["actions"]:
@@ -127,7 +128,7 @@ def render(analysis: Dict[str, Any], table: Dict[str, Any]) -> str:
             for action in row["actions"]:
                 lines.append(
                     f"- `{action['id']}` [{action['status']}] {action['description']} "
-                    f"(owner: {action['owner']}, target: {action['target_date']})"
+                f"(owner: {action['owner']}, target: {action['target_date']})"
                 )
             lines.append("")
     return "\n".join(lines)

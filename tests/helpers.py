@@ -56,7 +56,7 @@ def make_repo(root: Path) -> None:
 def make_analysis() -> Dict[str, Any]:
     return {
         "$schema": "https://github.com/dkeviv/cogumi-fa/skills/fa-bug-fix/schema/risk-analysis.schema.json",
-        "schema_version": "1.0",
+        "schema_version": "2.0",
         "analysis_id": "test-refunds",
         "title": "Refund retry analysis",
         "scope": {
@@ -88,13 +88,13 @@ def make_analysis() -> Dict[str, Any]:
         "review": {
             "reviewed_at": "2026-01-15T00:00:00Z",
             "reviewer": "test",
-            "skill_version": "0.1.0",
+            "skill_version": "0.2.0",
             "reviewed_commit": None,
             "reviewed_blobs": {},
         },
         "risk_table": {
             "id": "cogumi-software-ap-v1",
-            "version": "1.0.0",
+            "version": "1.1.0",
         },
         "limitations": [],
         "rows": [
@@ -176,33 +176,6 @@ def make_analysis() -> Dict[str, Any]:
                         },
                     }
                 ],
-                "checks": [
-                    {
-                        "id": "CHK-001",
-                        "kind": "fault_injection",
-                        "status": "exists",
-                        "description": "Response-loss fault injection exercises the retry path.",
-                        "ref": {
-                            "file": "tests/test_refund.py",
-                            "symbol": "test_duplicate_refund_is_blocked",
-                            "lines": "1-4",
-                            "excerpt": None,
-                        },
-                    },
-                    {
-                        "id": "CHK-002",
-                        "kind": "test",
-                        "status": "planned",
-                        "description": "Add a concurrent-retry case that asserts a single gateway ref.",
-                        "ref": {
-                            "file": "tests/test_refund.py",
-                            "symbol": "test_duplicate_refund_after_response_loss",
-                            "lines": None,
-                            "excerpt": None,
-                        },
-                    },
-                ],
-                "initial_ratings": {"severity": 9, "occurrence": 5, "detection": 2},
                 "actions": [
                     {
                         "id": "ACT-001",
@@ -210,8 +183,6 @@ def make_analysis() -> Dict[str, Any]:
                         "owner": "payments team",
                         "status": "open",
                         "target_date": "2027-01-31",
-                        "check_ids": ["CHK-002"],
-                        "closure_evidence": None,
                     }
                 ],
                 "risk_acceptance": None,
@@ -261,21 +232,6 @@ def add_medium_acceptance_row(analysis: Dict[str, Any]) -> None:
             },
             "occurrence": 4,
             "detection": 2,
-            "initial_ratings": {"severity": 6, "occurrence": 4, "detection": 2},
-            "checks": [
-                {
-                    "id": "CHK-003",
-                    "kind": "fault_injection",
-                    "status": "exists",
-                    "description": "The response-loss case asserts the reconciliation path.",
-                    "ref": {
-                        "file": "tests/test_refund.py",
-                        "symbol": "test_duplicate_refund_is_blocked",
-                        "lines": "1-4",
-                        "excerpt": None,
-                    },
-                }
-            ],
             "controls": [
                 {
                     "id": "CTRL-002",

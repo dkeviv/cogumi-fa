@@ -1,7 +1,7 @@
 {
   "name": "fa-bug-fix",
-  "description": "Software failure-mode analysis for code changes: derive scope from the code, rate evidence with a single project risk table, test every High/Medium failure path, and enforce a living schema-validated analysis in CI.",
-  "version": "0.1.0",
+  "description": "Software failure-mode analysis for code changes: derive scope from the code, rate evidence with a single project risk table, keep a CI-checked risk register tied to code, and hand failure scenarios to the separate TDD workflow.",
+  "version": "0.2.0",
   "author": {
     "name": "cogumi"
   },
@@ -11,8 +11,7 @@
     "bug-fixing",
     "risk-assessment",
     "software-reliability",
-    "mutation-testing",
-    "fault-injection",
+    "tdd-handoff",
     "ci"
   ]
 }

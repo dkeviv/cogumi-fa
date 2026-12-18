@@ -102,8 +102,6 @@ def render_rating_guide(table: Dict[str, Any]) -> str:
         "",
         f"**Rating rule:** {table['detection']['rating_rule']}",
         "",
-        f"**High-AP evidence rule:** {table['detection']['high_risk_rule']['statement']}",
-        "",
         "## Action Priority (AP)",
         "",
         table["action_priority"]["evaluation"],

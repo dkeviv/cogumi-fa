@@ -10,15 +10,14 @@
     {
       "name": "fa-bug-fix",
       "source": "./skills/fa-bug-fix",
-      "description": "Analyze software failure modes, find and fix bugs, rate risk from evidence, and keep a CI-checked risk register tied to code.",
-      "version": "0.1.0",
+      "description": "Analyze software failure modes, find and fix bugs, rate risk from evidence, keep a CI-checked risk register tied to code, and hand scenarios to TDD.",
+      "version": "0.2.0",
       "category": "quality-engineering",
       "tags": [
         "fmea",
         "software-reliability",
         "bug-fix",
-        "mutation-testing",
-        "fault-injection",
+        "tdd-handoff",
         "risk-register"
       ]
     }

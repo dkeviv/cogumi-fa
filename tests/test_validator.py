@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import tempfile
 import unittest
 from datetime import date
@@ -70,24 +69,6 @@ class ValidatorTests(unittest.TestCase):
         self.assertTrue(draft["valid"], draft)
         self.assertIn("HIGH_NEEDS_ACTION", self.warning_codes(draft))
 
-    def test_high_without_verified_fault_evidence_fails(self) -> None:
-        self.analysis["rows"][0]["controls"][0]["evidence"]["status"] = "declared"
-        self.analysis["rows"][0]["controls"][0]["evidence"]["method"] = "manual_review"
-        strict = self.validate()
-        self.assertIn("HIGH_NEEDS_FAULT_EVIDENCE", self.error_codes(strict))
-        draft = self.validate(draft=True)
-        self.assertTrue(draft["valid"], draft)
-        self.assertIn("HIGH_NEEDS_FAULT_EVIDENCE", self.warning_codes(draft))
-
-    def test_high_fault_evidence_must_map_to_an_existing_named_check(self) -> None:
-        row = self.analysis["rows"][0]
-        row["checks"] = [check for check in row["checks"] if check["status"] == "planned"]
-        strict = self.validate()
-        self.assertIn("HIGH_FAULT_EVIDENCE_UNMAPPED", self.error_codes(strict))
-        draft = self.validate(draft=True)
-        self.assertTrue(draft["valid"], draft)
-        self.assertIn("HIGH_FAULT_EVIDENCE_UNMAPPED", self.warning_codes(draft))
-
     def test_pre_harm_detection_needs_a_real_control(self) -> None:
         self.analysis["rows"][0]["controls"] = []
         result = self.validate(draft=True)
@@ -96,10 +77,17 @@ class ValidatorTests(unittest.TestCase):
     def test_late_discovery_can_be_rated_without_a_pre_harm_control(self) -> None:
         self.analysis["rows"][0]["controls"] = []
         self.analysis["rows"][0]["detection"] = 9
-        self.analysis["rows"][0]["initial_ratings"]["detection"] = 9
-        result = self.validate(draft=True)
+        result = self.validate()
+        self.assertTrue(result["valid"], result)
         self.assertNotIn("DETECTION_CONTROL_MISSING", self.error_codes(result))
-        self.assertIn("HIGH_NEEDS_FAULT_EVIDENCE", self.warning_codes(result))
+
+    def test_high_row_can_be_analyzed_without_any_tests(self) -> None:
+        row = self.analysis["rows"][0]
+        row["controls"] = []
+        row["detection"] = 10
+        result = self.validate()
+        self.assertTrue(result["valid"], result)
+        self.assertNotIn("DETECTION_CONTROL_MISSING", self.error_codes(result))
 
     def test_code_refs_must_resolve_the_excerpt_and_symbol(self) -> None:
         self.analysis["rows"][0]["code_refs"][0]["excerpt"] = "not present in the file"
@@ -153,43 +141,6 @@ class ValidatorTests(unittest.TestCase):
         result = self.validate(draft=True)
         self.assertIn("SILENT_WRONG_FLOOR", self.error_codes(result))
 
-    def test_rerating_requires_closure_evidence(self) -> None:
-        self.analysis["rows"][0]["occurrence"] = 6
-        result = self.validate()
-        self.assertIn("RERATING_WITHOUT_EVIDENCE", self.error_codes(result))
-
-    def test_rerating_with_valid_closure_evidence_is_allowed(self) -> None:
-        row = self.analysis["rows"][0]
-        row["checks"] = [row["checks"][0]]
-        row["initial_ratings"]["severity"] = 8
-        action = row["actions"][0]
-        action["check_ids"] = ["CHK-001"]
-        action["status"] = "closed"
-        action["closure_evidence"] = {
-            "check_id": "CHK-001",
-            "run": "python -m unittest tests.test_refund",
-            "failed_before_fix": True,
-            "passed_after_fix": True,
-            "recorded_at": "2026-01-15T00:00:00Z",
-        }
-        row["rating_change_evidence"] = {
-            "action_id": "ACT-001",
-            "check_id": "CHK-001",
-            "run": "python -m unittest tests.test_refund",
-            "failed_before_fix": True,
-            "passed_after_fix": True,
-            "recorded_at": "2026-01-15T00:00:00Z",
-        }
-        result = self.validate()
-        self.assertTrue(result["valid"], result)
-
-    def test_closed_action_without_evidence_is_rejected_by_schema(self) -> None:
-        action = self.analysis["rows"][0]["actions"][0]
-        action["status"] = "closed"
-        action["closure_evidence"] = None
-        result = self.validate()
-        self.assertIn("SCHEMA", self.error_codes(result))
-
     def test_threat_model_reference_must_resolve(self) -> None:
         self.analysis["rows"][0]["threat_refs"] = ["TM-999"]
         result = self.validate()
@@ -212,11 +163,11 @@ class ValidatorTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertIn("CODE_REF", self.error_codes(result))
 
-    def test_high_action_needs_named_check_mapping(self) -> None:
+    def test_legacy_test_evidence_fields_are_rejected(self) -> None:
         row = self.analysis["rows"][0]
         row["checks"] = []
         result = self.validate()
-        self.assertIn("HIGH_MEDIUM_NEEDS_CHECK", self.error_codes(result))
+        self.assertIn("SCHEMA", self.error_codes(result))
 
 
 if __name__ == "__main__":

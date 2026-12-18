@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Validate a fa-bug-fix analysis against its schema, risk table, and code.
 
-Default mode is the CI/release gate: all evidence and action/check gates are
+Default mode is the CI/release gate: all evidence and risk-action gates are
 errors. Use --draft while an analysis is being built to downgrade missing
-completeness evidence to warnings. Facts such as unresolved code references,
-unverified closure claims, and rating changes without evidence remain errors in
-both modes.
+completeness evidence and unconfirmed assumptions to warnings. Facts such as
+unresolved code references and contradictory ratings remain errors in both
+modes. Test creation and test-result verification belong to the separate TDD
+workflow.
 """
 
 from __future__ import annotations
@@ -207,7 +208,6 @@ class Validation:
         for kind, items in (
             ("row", self.analysis["rows"]),
             ("control", [c for row in self.analysis["rows"] for c in row["controls"]]),
-            ("check", [c for row in self.analysis["rows"] for c in row["checks"]]),
             ("action", [a for row in self.analysis["rows"] for a in row["actions"]]),
         ):
             for item in items:
@@ -249,9 +249,7 @@ class Validation:
             self._severity_checks(row)
             self._occurrence_checks(row)
             self._detection_checks(row)
-            self._check_mapping_checks(row)
             self._action_checks(row)
-            self._rating_change_checks(row)
             self._acceptance_checks(row)
             row_files = {ref["file"] for ref in row["code_refs"]}
             if allowed_scope and not (row_files & allowed_scope):
@@ -278,17 +276,6 @@ class Validation:
                     f"code_refs[{index}] cites {ref['file']} without a symbol or commit",
                     row_id,
                 )
-        checks = {check["id"]: check for check in row["checks"]}
-        check_ids = set(checks)
-        for action in row["actions"]:
-            for check_id in action["check_ids"]:
-                if check_id not in check_ids:
-                    self.error(
-                        "ACTION_CHECK_UNKNOWN",
-                        f"action {action['id']} references unknown check {check_id}",
-                        row_id,
-                    )
-
         for control in row["controls"]:
             for message in fa_core.validate_artifact_ref(
                 self.repo,
@@ -306,35 +293,6 @@ class Validation:
                         f"control {control['id']} is verified but lacks a run or result",
                         row_id,
                     )
-        for check in row["checks"]:
-            if check["status"] == "exists":
-                for message in fa_core.validate_artifact_ref(
-                    self.repo,
-                    check["ref"],
-                    require_symbol=True,
-                    require_excerpt=False,
-                    label=f"{row_id}.checks.{check['id']}",
-                ):
-                    self.error("CHECK_REF", message, row_id)
-            else:
-                self._planned_reference_checks(check, row_id)
-
-    def _planned_reference_checks(self, check: Dict[str, Any], row_id: str) -> None:
-        file_value = check["ref"]["file"]
-        raw = Path(file_value)
-        if raw.is_absolute() or any(part == ".." for part in raw.parts):
-            self.error(
-                "CHECK_REF",
-                f"{row_id}.checks.{check['id']}: planned path must be repository-relative "
-                "and cannot traverse upward",
-                row_id,
-            )
-        if not check["ref"].get("symbol"):
-            self.error(
-                "CHECK_REF",
-                f"{row_id}.checks.{check['id']}: planned check needs a symbol",
-                row_id,
-            )
 
     def _failure_mode_checks(self, row: Dict[str, Any]) -> None:
         row_id = row["id"]
@@ -426,88 +384,6 @@ class Validation:
                 "D=10 means no detection control; listed detection controls contradict it",
                 row_id,
             )
-        ap = fa_core.action_priority(
-            {
-                "severity": row["severity"],
-                "occurrence": row["occurrence"],
-                "detection": row["detection"],
-            },
-            self.risk_table,
-        )
-        if ap == self.risk_table["detection"]["high_risk_rule"]["ap"]:
-            methods = set(self.risk_table["detection"]["high_risk_rule"]["methods"])
-            verified = [
-                control
-                for control in controls
-                if control["evidence"]["status"] == "verified"
-                and control["evidence"]["method"] in methods
-            ]
-            if not verified:
-                self.gate(
-                    "HIGH_NEEDS_FAULT_EVIDENCE",
-                    "High-AP row needs a detection control verified by "
-                    "mutation_test or fault_injection",
-                    row_id,
-                )
-            else:
-                existing_checks = {
-                    (check["ref"]["file"], check["ref"]["symbol"])
-                    for check in row["checks"]
-                    if check["status"] == "exists"
-                }
-                mapped = any(
-                    (control["ref"]["file"], control["ref"]["symbol"]) in existing_checks
-                    for control in verified
-                )
-                if not mapped:
-                    self.gate(
-                        "HIGH_FAULT_EVIDENCE_UNMAPPED",
-                        "the verified mutation/fault control is not one of the row's "
-                        "existing named checks",
-                        row_id,
-                    )
-
-    def _check_mapping_checks(self, row: Dict[str, Any]) -> None:
-        row_id = row["id"]
-        ap = fa_core.action_priority(
-            {
-                "severity": row["severity"],
-                "occurrence": row["occurrence"],
-                "detection": row["detection"],
-            },
-            self.risk_table,
-        )
-        if ap in {"H", "M"} and not row["checks"]:
-            self.gate(
-                "HIGH_MEDIUM_NEEDS_CHECK",
-                f"AP {ap} row must map to a named test, fault-injection case, or alert",
-                row_id,
-            )
-        row_check_ids = {check["id"] for check in row["checks"]}
-        for check in row["checks"]:
-            if check["status"] != "planned":
-                continue
-            linked = any(
-                action["status"] == "open" and check["id"] in action["check_ids"]
-                for action in row["actions"]
-            )
-            if not linked:
-                self.gate(
-                    "PLANNED_CHECK_UNLINKED",
-                    f"planned check {check['id']} must be referenced by an open action",
-                    row_id,
-                )
-        for action in row["actions"]:
-            if not action["check_ids"]:
-                self.warn(
-                    "ACTION_HAS_NO_CHECK",
-                    f"action {action['id']} has no linked check; it cannot close with evidence",
-                    row_id,
-                )
-            for check_id in action["check_ids"]:
-                if check_id not in row_check_ids:
-                    # Already reported by reference checks; keep this guard close to actions.
-                    pass
 
     def _action_checks(self, row: Dict[str, Any]) -> None:
         row_id = row["id"]
@@ -531,104 +407,10 @@ class Validation:
                 "Medium-AP row needs an action or a time-boxed risk acceptance",
                 row_id,
             )
-        checks = {check["id"]: check for check in row["checks"]}
-        for action in row["actions"]:
-            if action["status"] == "open" and action.get("closure_evidence"):
-                self.warn(
-                    "OPEN_ACTION_HAS_EVIDENCE",
-                    f"open action {action['id']} has closure_evidence",
-                    row_id,
-                )
-                continue
-            if action["status"] != "closed":
-                continue
-            evidence = action.get("closure_evidence")
-            if not evidence:
-                self.error(
-                    "CLOSED_ACTION_NO_EVIDENCE",
-                    f"closed action {action['id']} has no closure evidence",
-                    row_id,
-                )
-                continue
-            check_id = evidence["check_id"]
-            if check_id not in checks:
-                self.error(
-                    "CLOSED_ACTION_UNKNOWN_CHECK",
-                    f"closure evidence references unknown check {check_id}",
-                    row_id,
-                )
-                continue
-            if check_id not in action["check_ids"]:
-                self.error(
-                    "CLOSED_ACTION_UNLINKED_CHECK",
-                    f"closure check {check_id} is not in action {action['id']}.check_ids",
-                    row_id,
-                )
-            if checks[check_id]["status"] != "exists":
-                self.error(
-                    "CLOSED_ACTION_PLANNED_CHECK",
-                    f"closure evidence uses planned check {check_id}; it must exist",
-                    row_id,
-                )
         if ap == "H" and row["risk_acceptance"]:
             self.warn(
                 "HIGH_RISK_ACCEPTANCE",
                 "High-AP rows cannot satisfy the gate with acceptance; keep the action",
-                row_id,
-            )
-
-    def _rating_change_checks(self, row: Dict[str, Any]) -> None:
-        row_id = row["id"]
-        current = {
-            "severity": row["severity"],
-            "occurrence": row["occurrence"],
-            "detection": row["detection"],
-        }
-        if current == row["initial_ratings"]:
-            if row.get("rating_change_evidence"):
-                self.warn(
-                    "RERATING_EVIDENCE_WITHOUT_CHANGE",
-                    "rating_change_evidence is present but ratings equal initial_ratings",
-                    row_id,
-                )
-            return
-        evidence = row.get("rating_change_evidence")
-        if not evidence:
-            self.error(
-                "RERATING_WITHOUT_EVIDENCE",
-                "ratings differ from initial_ratings but rating_change_evidence is missing",
-                row_id,
-            )
-            return
-        actions = {action["id"]: action for action in row["actions"]}
-        action = actions.get(evidence["action_id"])
-        if not action:
-            self.error(
-                "RERATING_EVIDENCE_INVALID",
-                f"rating_change_evidence names unknown action {evidence['action_id']}",
-                row_id,
-            )
-            return
-        if action["status"] != "closed" or not action.get("closure_evidence"):
-            self.error(
-                "RERATING_EVIDENCE_INVALID",
-                f"rating_change_evidence action {action['id']} is not closed with evidence",
-                row_id,
-            )
-            return
-        closure = action["closure_evidence"]
-        if closure["check_id"] != evidence["check_id"]:
-            self.error(
-                "RERATING_EVIDENCE_INVALID",
-                "rating_change_evidence check_id does not match the action closure evidence",
-                row_id,
-            )
-        checks = {check["id"]: check for check in row["checks"]}
-        check = checks.get(evidence["check_id"])
-        if not check or check["status"] != "exists":
-            self.error(
-                "RERATING_EVIDENCE_INVALID",
-                "rating_change_evidence must reference an existing named check",
                 row_id,
             )
 
@@ -705,7 +487,10 @@ def main() -> int:
     parser.add_argument(
         "--draft",
         action="store_true",
-        help="downgrade missing-completeness gates to warnings; facts still fail",
+        help=(
+            "downgrade missing risk actions, unconfirmed assumptions, and stale "
+            "review data to warnings; unresolved code facts still fail"
+        ),
     )
     parser.add_argument("--format", choices=["text", "json"], default="text")
     parser.add_argument(

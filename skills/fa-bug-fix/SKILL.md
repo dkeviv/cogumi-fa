@@ -1,18 +1,23 @@
 ---
 name: fa-bug-fix
-description: Use when identifying how a software feature, change, module, or release can fail; when performing failure mode and effects analysis (FMEA) on code; when auditing a PR for bugs, silent wrong results, races, duplicate effects, retries, data loss, security failures, dependency or configuration risk; or when building or reviewing a living, evidence-backed risk register with tests, alerts, CI gates, and stale-row detection.
+description: Use when identifying how a software feature, change, module, or release can fail; when performing software failure mode and effects analysis (FMEA) on code; when auditing a PR for bugs, silent wrong results, races, duplicate effects, retries, stale data, security, dependency, or configuration risk; when building a living evidence-backed risk register; or when designing tests and wanting to make sure they cover the real failure scenarios.
 ---
 
 # FA Bug Fix
 
-Find the ways software can fail, prove which ones are real, fix them, and keep
-the analysis tied to the code it describes. This is a software failure-mode
-analysis skill, not a design checklist or an interview.
+Find the ways software can fail, prove which ones are real, rate them from
+evidence, and keep the analysis tied to the code it describes. This is a
+software failure-mode analysis skill. It does not own test design or test
+execution.
 
-The deliverable is a schema-validated JSON risk register at `.fa/analysis.json`
-plus the fixes and executable checks that prove the result. The skill's rating
-policy lives in one data file: [`data/risk-table.json`](data/risk-table.json).
-RPN is a secondary reporting column only; Action Priority (AP) is primary.
+Tests belong to the separate TDD workflow. Use this skill before or during test
+design to expose failure scenarios and invariants, then hand those scenarios to
+TDD. Do not create tests, invent test names, or require new test evidence here.
+
+The deliverable is a schema-validated JSON risk register at `.fa/analysis.json`.
+An optional scenario export exists for the TDD handoff. The skill's rating policy
+lives in one data file: [`data/risk-table.json`](data/risk-table.json). RPN is a
+secondary reporting column only; Action Priority (AP) is primary.
 
 ## Scripts
 
@@ -25,9 +30,10 @@ If the skill is installed outside the repo, use its absolute script paths.
 |---|---|
 | `scope_change.py` | Derive a diff-scoped trigger from high-risk modules and require an analysis update |
 | `record_review.py` | Hash every cited file after a real review, enabling stale-row detection |
-| `validate_analysis.py` | Schema, fact, evidence, action, check, rating, and stale checks; CI gate |
+| `validate_analysis.py` | Schema, fact, rating, action, assumption, and stale checks; CI gate |
 | `check_stale.py` | Focused stale-file report |
 | `render_report.py` | Markdown risk register with AP primary and RPN secondary |
+| `export_scenarios.py` | Export failure scenarios and invariants for the separate TDD workflow |
 | `render_references.py` | Regenerate the rating guide and failure taxonomy from data |
 
 ## 1. Derive the scope from code
@@ -58,7 +64,31 @@ truth for scope, structure, and interfaces.
 `scope.kind` is `pull_request`, `change`, `module`, `endpoint`, or `service`.
 For a pull request, record both `base_commit` and `head_commit`.
 
-## 2. Enumerate failures from the function, not from a generic list
+## 2. Separate facts from decisions
+
+Repository facts are the skill's job. Look them up from the code, tests,
+configuration, git history, incidents, postmortems, dependency metadata, and
+existing controls. Use commands or a fresh-context helper rather than asking the
+user to answer something the environment can prove.
+
+Decisions are the human's job. Ask only for what the repository cannot settle:
+business impact, risk acceptance, a human confirmation of an assumed external
+fact, or permission to apply an irreversible/high-impact fix. Batch independent
+questions in one round and give each a recommended answer. Do not ask a question
+whose answer depends on an unsettled question in the same round.
+
+Never mark a code or repository fact `assumed`. Assumptions are only for
+unobservable external facts such as production frequency, business impact, or
+incident history that is genuinely missing. If an answer needs telemetry or a
+prototype, do not keep questioning the user: mark the limit, lower confidence,
+or recommend instrumentation. Do not give the user a menu of code facts to
+choose from.
+
+Before applying fixes or accepting residual risk on high-impact systems, present
+the analysis and proposed remedy and wait for confirmation. The default analysis
+is read-only.
+
+## 3. Enumerate failures from the function, not from a generic list
 
 State each row's expected function and its software invariant first. Then use
 the guide words in [`references/failure-taxonomy.md`](references/failure-taxonomy.md):
@@ -66,9 +96,12 @@ omission, wrong value, wrong timing, duplicate, out of order, stale, partial
 failure, retry storm, race condition, resource exhaustion, malformed input,
 config drift, dependency failure, plus the security and state words there.
 
-For each function, ask what can make it fail, what the user and business
-experience, what engineering cause produces it, and what code path triggers it.
-For each row, record:
+Treat each in-scope function, interface, and data flow as a branch. Check the
+applicable guide words against each branch; do not silently skip a branch you
+did not examine. Record unexamined or conditional branches in `limitations`
+rather than presenting them as cleared.
+
+For each failure mode, record:
 
 - a failure chain from function to failure mode to effect to cause;
 - the guide word or words that produced it;
@@ -79,13 +112,13 @@ For each row, record:
 - code references with an exact excerpt, plus a symbol and/or commit.
 
 Only cite code you opened in this session. The validator checks that every
-excerpt and symbol really exists. Do not add a row for a file, symbol, test,
-alert, or incident you have not read.
+excerpt and symbol really exists. Do not add a row for a file, symbol, or
+control you have not read.
 
 Use the failure taxonomy as a lens, not as proof. Missing rows are as important
 as ratings. Include missed-path questions in the independent skeptic pass.
 
-## 3. Rate from evidence
+## 4. Rate from evidence
 
 Read [`references/rating-guide.md`](references/rating-guide.md) for the current
 scales. Never recreate the scales or the AP matrix in another document; the
@@ -108,62 +141,48 @@ or shared state, dependency age and maintenance, and production error or retry
 rates. Useful commands include `git log -- <path>`,
 `git log -S '<symbol>' -- <path>`, and searches of incident/postmortem files.
 
-If the evidence is unavailable, set `occurrence_evidence.status` to `assumed`,
-record the confidence and the proxy signals used, and stop for a named human
-confirmation. Record their name in `confirmed_by`. Never invent metrics,
-incident counts, or past bugs. An unconfirmed assumption fails the strict gate.
+If an external fact is unavailable, set `occurrence_evidence.status` to
+`assumed`, record the confidence and the proxy signals used, and stop for a
+named human confirmation. Record their name in `confirmed_by`. Never invent
+metrics, incident counts, or past bugs. An unconfirmed assumption fails the
+strict gate. Code facts are never assumed.
 
-### Detection (only controls that exist)
+### Detection (only controls that already exist)
 
-Rate from real controls in the code or deployed configuration: tests that hit
-the failure path, type checks, assertions, alerts, canary releases, rollback,
-validation, and configuration guards. A future control belongs in an action;
-it cannot lower D. Record each control's file and symbol.
+Rate from real controls that are already present: tests that hit the failure
+path, type checks, assertions, alerts, canary releases, rollback, validation,
+and configuration guards. A test counts only if it already exists; creating
+tests, mutation tests, or fault injection belongs to the separate TDD workflow.
+A future control belongs in an action and cannot lower D. Record each control's
+file and symbol.
 
 D 8-9 describe after-the-fact discovery (user reports, incident response,
-reconciliation, or audit), not a pre-harm control. They are honest ratings, but
-they do not satisfy the High-risk evidence rule, which requires a verified
-pre-harm detection control.
+reconciliation, or audit), not a pre-harm control. D 10 means there is no such
+discovery path or control. Do not fabricate a detection control to make a row
+look safer.
 
-For every **High-AP** row, run a mutation test or fault-injection case that
-proves the detection control catches the failure path. Record the run command
-and result in that control's evidence. A High row without this verified
-evidence fails the gate. Do not call a test "mutation tested" or "fault
-injected" without running it; if it cannot be run, leave the row open and say
-so. The verified control must be one of the row's existing named checks; a
-planned test cannot back a High rating.
+## 5. Fixes and the TDD handoff
 
-## 4. Map risk to named executable checks
+The default behavior is analysis only: do not modify application code or tests.
+If the user asks for a fix, apply the smallest code change that preserves the
+function, but still do not create tests or invent test names. Verification belongs to
+the project's TDD or verification workflow.
 
-Every High- or Medium-AP row must map to a named test, fault-injection case, or
-alert in `checks`. A check records its kind, status (`exists` or `planned`),
-file, and symbol. Existing checks are verified by the validator. A planned
-check is allowed only when an open action names it and commits to creating it.
+- High-AP rows need an assigned risk-reducing action.
+- Medium-AP rows need an action or a time-boxed risk acceptance with an owner,
+  rationale, and future expiry.
+- Low rows need no action.
+- Actions are proposed or owned fixes. They are not test cases, and this skill
+  does not record test results or claim verification.
 
-Do not map a row to a happy-path test that never asserts the failure. Say what
-the check proves. For security rows, link the relevant threat-model reference.
+When the user wants test design, export the failure scenarios:
 
-## 5. Fix and close the loop
+```bash
+python scripts/export_scenarios.py --analysis .fa/analysis.json --format md
+```
 
-For each confirmed bug:
-
-1. Create a test that reproduces the failure and watch it fail.
-2. Record the test as a check; if it does not exist yet, mark it planned and
-   attach it to an open action.
-3. Apply the smallest fix that preserves the function.
-4. Run the test. Record `closure_evidence` with the command, the failed-before
-   and passed-after results, the date, and the check id.
-5. For High rows, rerun the mutation/fault-injection control and record it.
-6. If the ratings change, record `rating_change_evidence` linked to the closed
-   action and its existing check. A rating change without that evidence fails.
-
-If you cannot prove the fix, leave the action open and the row unresolved.
-Do not mark a High row done because a fix is plausible. Do not record a fake
-`failed_before_fix` or `passed_after_fix` result.
-
-High rows need an assigned action. Medium rows need an action or a time-boxed
-risk acceptance with an owner, rationale, and future expiry. Low rows need no
-action. Closing any action requires evidence.
+The export contains failure modes, triggers, expected invariants, existing
+controls, and open gaps, not test code. TDD turns those scenarios into tests.
 
 ## 6. Run the independent skeptic
 
@@ -177,11 +196,12 @@ the agent that wrote the ratings. Ask it to challenge:
   access, and irreversible outcomes;
 - occurrence evidence, invented or unsupported claims, and unconfirmed
   assumptions;
-- detection optimism: tests that do not hit the failure path, weak
-  assertions, alerts without an owner, mutation/fault evidence that was never
-  run;
+- detection optimism: controls or tests that do not hit the failure path,
+  weak assertions, alerts without an owner, or claimed evidence that was
+  never run;
 - fail-open versus fail-closed behavior and underestimated blast radius;
-- missing named checks, weak actions, unsupported closure, and stale rows.
+- accidental TDD ownership, test-name requirements, or test-based gates; and
+- missing actions, unsupported risk acceptance, and stale rows.
 
 Fix what it finds and revalidate. If no independent agent is available, do not
 claim the skeptic pass happened; record the limitation.
@@ -195,20 +215,22 @@ claim the skeptic pass happened; record the limitation.
   exact file hashes reviewed. If cited code changes later, the row is stale
   until reviewed and hashed again.
 - Run `python scripts/validate_analysis.py --analysis .fa/analysis.json
-  --repo .` as the strict CI gate. It validates the schema, risk table, every
-  code/control/check/alert reference, excerpt, symbol, High evidence, named
-  checks, actions, closure evidence, reratings, threat-model links, and stale
-  hashes.
-- Use `--draft` only while building the analysis. Draft downgrades missing
-  completeness gates to warnings but never downgrades facts such as unresolved
-  references, missing closure evidence, or an unsupported rerating.
+  --repo .` as the strict CI gate. It validates the schema, risk table, code
+  and control references, excerpts, symbols, occurrence assumptions, High/Medium
+  risk actions, threat-model links, and stale hashes. It does not require,
+  generate, or run tests.
+- Use `--draft` only while building the analysis. Draft downgrades missing risk
+  actions, unconfirmed assumptions, and stale review data to warnings but never
+  downgrades facts such as unresolved references or contradictory ratings.
 - Use the diff trigger from step 1 on PRs that touch high-risk modules, and
   fail if the analysis file was not updated. Combine it with
   `validate_analysis.py` in CI. See
   [`assets/github-actions/fa-pr-gate.yml`](assets/github-actions/fa-pr-gate.yml).
-- The scoring report, if needed, is
+- The scoring report is
   `python scripts/render_report.py --analysis .fa/analysis.json`. It shows AP
   first and RPN only as a secondary column.
+- The TDD handoff is
+  `python scripts/export_scenarios.py --analysis .fa/analysis.json --format md`.
 
 `record_review.py` hashes the files you say you reviewed. It does not prove
 that a human read them. Record a review only after the code and evidence have
@@ -239,13 +261,19 @@ after findings start appearing.
 - One risk table, read by the scripts and rendered into the guide.
 - Action Priority is primary; RPN is secondary.
 - Every row cites code that was read; every excerpt and symbol resolves.
-- Every High/Medium row maps to a named check.
-- High rows have an action and verified mutation/fault-injection evidence.
-- Ratings change only with closure evidence.
+- Code and repository facts are looked up, never assumed.
+- Human decisions are batched with recommendations after fact-finding.
+- Every High row has a risk action; every Medium row has an action or time-boxed
+  risk acceptance.
+- Existing controls are cited, not invented. Tests are used as evidence only if
+  they already exist.
+- No test code, newly invented test names, test commands, or test-result
+  evidence is required or generated.
 - Assumed occurrence is flagged with confidence and confirmed by a named human.
 - Silent wrong answers are at least as severe as their visible equivalent and
   never below 8.
 - The threat model is linked, not duplicated.
+- TDD handoff scenarios are available for test design.
 - Manufacturing workflow steps and non-software rating language are out of
   scope.
 - The file is valid JSON, schema-valid, review-hashed, and current.
@@ -253,12 +281,13 @@ after findings start appearing.
 ## Red flags
 
 - A rating with no code, history, incident, or control evidence.
-- "Assumed", "probably", or an invented incident count in a final analysis.
-- A High row whose only "test" is planned, skipped, flaky, or asserts nothing
-  about the failure path.
+- A code fact marked `assumed`, or a question to the user that the repository
+  could answer.
+- "Assumed", "probably", or an invented incident count presented as fact.
+- A newly invented test name, a test requirement, or a mutation-test gate
+  leaking into this skill's output or CI.
+- Writing tests or test code while running this skill.
 - "It cannot happen" without a cited prevention control.
 - A search for only the known bug instead of the paths around it.
-- Fixing the bug and lowering the rating without a failed-before/pass-after
-  record.
 - An analysis file that has not been rehashed after code changes.
 - Another Markdown table of S/O/D values that disagrees with the risk table.

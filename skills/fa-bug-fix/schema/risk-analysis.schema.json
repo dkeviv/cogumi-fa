@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/dkeviv/cogumi-fa/skills/fa-bug-fix/schema/risk-analysis.schema.json",
   "title": "fa-bug-fix software failure analysis",
-  "description": "Schema for the living failure-mode analysis consumed by fa-bug-fix. Evidence and cross-row gates are enforced by validate_analysis.py.",
+  "description": "Schema for the living failure-mode analysis consumed by fa-bug-fix. Evidence, facts, ratings, and staleness are enforced by validate_analysis.py. Test execution and test-first verification belong to the separate TDD workflow.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -19,7 +19,7 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.0"
+      "const": "2.0"
     },
     "analysis_id": {
       "type": "string",
@@ -400,26 +400,6 @@
         }
       }
     },
-    "initialRatings": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "severity",
-        "occurrence",
-        "detection"
-      ],
-      "properties": {
-        "severity": {
-          "$ref": "#/$defs/rating"
-        },
-        "occurrence": {
-          "$ref": "#/$defs/rating"
-        },
-        "detection": {
-          "$ref": "#/$defs/rating"
-        }
-      }
-    },
     "severityEvidence": {
       "type": "object",
       "additionalProperties": false,
@@ -683,108 +663,6 @@
         }
       }
     },
-    "check": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "kind",
-        "status",
-        "description",
-        "ref"
-      ],
-      "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^CHK-[0-9]{3,}$"
-        },
-        "kind": {
-          "enum": [
-            "test",
-            "fault_injection",
-            "alert"
-          ]
-        },
-        "status": {
-          "enum": [
-            "exists",
-            "planned"
-          ]
-        },
-        "description": {
-          "type": "string",
-          "minLength": 1
-        },
-        "ref": {
-          "$ref": "#/$defs/artifactRef"
-        }
-      }
-    },
-    "closureEvidence": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "check_id",
-        "run",
-        "failed_before_fix",
-        "passed_after_fix",
-        "recorded_at"
-      ],
-      "properties": {
-        "check_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "run": {
-          "type": "string",
-          "minLength": 1
-        },
-        "failed_before_fix": {
-          "const": true
-        },
-        "passed_after_fix": {
-          "const": true
-        },
-        "recorded_at": {
-          "$ref": "#/$defs/timestamp"
-        }
-      }
-    },
-    "ratingChangeEvidence": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "action_id",
-        "check_id",
-        "run",
-        "failed_before_fix",
-        "passed_after_fix",
-        "recorded_at"
-      ],
-      "properties": {
-        "action_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "check_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "run": {
-          "type": "string",
-          "minLength": 1
-        },
-        "failed_before_fix": {
-          "const": true
-        },
-        "passed_after_fix": {
-          "const": true
-        },
-        "recorded_at": {
-          "$ref": "#/$defs/timestamp"
-        }
-      }
-    },
     "action": {
       "type": "object",
       "additionalProperties": false,
@@ -793,9 +671,7 @@
         "description",
         "owner",
         "status",
-        "target_date",
-        "check_ids",
-        "closure_evidence"
+        "target_date"
       ],
       "properties": {
         "id": {
@@ -818,50 +694,8 @@
         },
         "target_date": {
           "$ref": "#/$defs/date"
-        },
-        "check_ids": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "uniqueItems": true
-        },
-        "closure_evidence": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/closureEvidence"
-            },
-            {
-              "type": "null"
-            }
-          ]
         }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "status": {
-                "const": "closed"
-              }
-            },
-            "required": [
-              "status"
-            ]
-          },
-          "then": {
-            "required": [
-              "closure_evidence"
-            ],
-            "properties": {
-              "closure_evidence": {
-                "$ref": "#/$defs/closureEvidence"
-              }
-            }
-          }
-        }
-      ]
+      }
     },
     "riskAcceptance": {
       "type": "object",
@@ -911,8 +745,6 @@
         "detection",
         "detection_evidence",
         "controls",
-        "checks",
-        "initial_ratings",
         "actions",
         "risk_acceptance",
         "threat_refs"
@@ -988,18 +820,6 @@
           "items": {
             "$ref": "#/$defs/control"
           }
-        },
-        "checks": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/check"
-          }
-        },
-        "initial_ratings": {
-          "$ref": "#/$defs/initialRatings"
-        },
-        "rating_change_evidence": {
-          "$ref": "#/$defs/ratingChangeEvidence"
         },
         "actions": {
           "type": "array",

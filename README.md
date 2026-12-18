@@ -4,8 +4,13 @@
 
 `fa-bug-fix` is a software failure-mode analysis skill. It finds the ways a
 feature, change, module, or endpoint can break, rates the risk from evidence,
-maps each serious failure mode to an executable check, fixes the bugs it can
-prove, and keeps a living risk register that CI can enforce.
+proposes or applies fixes when asked, and keeps a living risk register that CI
+can enforce. It also exports failure scenarios for the separate TDD workflow.
+
+**Tests stay separate.** Creating tests, mutation tests, and fault-injection
+evidence belongs to TDD. `fa-bug-fix` can be used while test design is
+happening so the test suite covers the real failure paths, but it does not
+require new tests, write tests, or run tests.
 
 The method borrows the failure-chain discipline of FMEA, but the scope, rating
 scales, evidence, and outputs are for software:
@@ -15,11 +20,15 @@ scales, evidence, and outputs are for software:
 - **Ratings come from evidence:** user/business impact, change and defect
   history, incident history, complexity, dependency age, production errors, and
   controls that actually exist.
+- **Facts vs decisions:** the agent looks up repository facts. Humans confirm
+  only what code cannot settle — business impact, risk acceptance, or genuinely
+  unobservable assumptions — preferably in one batch with recommendations.
 - **Detection means caught before users are hurt:** tests, types, assertions,
   alerts, canaries, rollback, and verification that the control catches the
-  failure.
-- **The analysis is executable:** every High/Medium row maps to a named test,
-  fault-injection case, or alert; every fix closes with before/after evidence.
+  failure. Tests count as controls only when they already exist.
+- **The analysis is actionable:** every High row has a risk-reducing action,
+  every Medium row has an action or time-boxed acceptance, and failure scenarios
+  can be exported for TDD test design.
 - **The file stays tied to the code:** schema-validated JSON, review hashes,
   stale-row detection, and a diff-scoped CI trigger.
 
@@ -65,16 +74,26 @@ ln -s "$(pwd)/skills/fa-bug-fix" ~/.agents/skills/fa-bug-fix
    For a PR, give it the base and head commits. The skill derives scope from the
    code instead of interviewing you about components.
 
-3. The skill writes `.fa/analysis.json`, adds the missing tests/fault-injection
-   cases/alerts, fixes confirmed bugs, records closure evidence, and runs the
-   independent skeptic pass. It should not claim completion while High/Medium
-   checks or evidence are missing.
-
-4. Record a review and run the gate:
+   Set the skill path for the commands below:
 
    ```bash
    export FA_SKILL=/path/to/cogumi-fa/skills/fa-bug-fix
+   ```
 
+3. The skill writes `.fa/analysis.json` and runs the independent skeptic pass.
+   The default is read-only analysis; it applies fixes only when you ask. It
+   does not write tests.
+
+4. When test design begins, export scenarios for TDD:
+
+   ```bash
+   python "$FA_SKILL/scripts/export_scenarios.py" \
+     --analysis .fa/analysis.json --format md
+   ```
+
+5. Record a review and run the gate:
+
+   ```bash
    python "$FA_SKILL/scripts/validate_analysis.py" \
      --analysis .fa/analysis.json --repo . --draft
 
@@ -93,11 +112,10 @@ Use `--draft` while building. The strict command is the release gate.
 | Gate | Behavior |
 |---|---|
 | Code facts | Every cited file exists; every source excerpt occurs in the file; every symbol resolves |
-| Controls and checks | Tests/alerts referenced as controls or existing checks must exist; planned checks need an open action |
-| High rows | Must have an assigned action, a named check, and a detection control verified by `mutation_test` or `fault_injection` |
-| Medium rows | Must have a named check and either an action or a time-boxed risk acceptance |
-| Closing an action | Requires a named check and a failed-before/pass-after run record |
-| Re-rating | Ratings may change only with closure evidence from a closed action |
+| Existing controls | Cited controls must resolve; existing tests are optional detection evidence, never a requirement |
+| High rows | Must have an assigned risk-reducing action |
+| Medium rows | Must have an action or a time-boxed risk acceptance |
+| TDD boundary | No new test creation, invented test names, test commands, or test-result evidence is required or generated |
 | Occurrence assumptions | `assumed` needs confidence and a named human confirmation |
 | Silent wrong answers | Must be at least as severe as the recorded visible-failure equivalent, and never below 8 |
 | Threat model | Linked by reference; row threat references must resolve in the linked file |
@@ -107,16 +125,15 @@ Use `--draft` while building. The strict command is the release gate.
 ## The single risk table
 
 [`skills/fa-bug-fix/data/risk-table.json`](skills/fa-bug-fix/data/risk-table.json)
-is the one policy for S/O/D scales, the silent-wrong floor, High-risk evidence,
-and AP decisions. The Markdown guide is generated from it, and the scripts read
-the same file. Never copy a second rating table into a report or another
-document.
+is the one policy for S/O/D scales, the silent-wrong floor, risk actions, and
+AP decisions. The Markdown guide is generated from it, and the scripts read the
+same file. Never copy a second rating table into a report or another document.
 
 The table is explicitly **project-defined**. It is not presented as an
 AIAG-VDA, ISO, or other official handbook table. RPN is retained only as a
-secondary reporting column; Action Priority is primary. The test suite
-enumerates all 1,000 S/O/D combinations and verifies that AP never drops when
-any score rises and that severity 9–10 is never Low.
+secondary reporting column; Action Priority is primary. The repository's
+validator tests enumerate all 1,000 S/O/D combinations and verify that AP never
+drops when any score rises and that severity 9–10 is never Low.
 
 See:
 
@@ -159,12 +176,13 @@ python evals/run_eval.py \
 
 The checked-in analysis was produced by a separate agent from the skill and
 fixture, then challenged and corrected by a separate skeptic pass. It found
-**5/5 known defects** and used **5/5** of the seeded incidents. The final draft
-has six rows (five High, one Medium) after the skeptic corrections. See
+**5/5 known defects** and used **5/5** of the seeded incidents. The final
+analysis has six rows (five High, one Medium) after the skeptic corrections. See
 [`evals/results.md`](evals/results.md) for the details. It is intentionally a
-discovery transcript: its High rows are open actions, not claimed fixes, so CI
-validates it with `--draft` while the eval still checks whether the seeded bugs
-and incidents were found.
+detection-only discovery transcript: High rows have open actions, no fixes are
+claimed, and no test requirements or test evidence are part of the artifact. CI
+validates it strictly while the eval still checks whether the seeded bugs and
+incidents were found.
 
 ## Repository layout
 
@@ -174,7 +192,7 @@ skills/fa-bug-fix/
   data/                    the risk table and failure taxonomy
   references/              generated human-readable guides
   schema/                  JSON Schema for the living analysis
-  scripts/                 scope, validation, stale check, review hashes, report
+  scripts/                 scope, validation, stale check, review hashes, report, TDD handoff
   assets/github-actions/   diff-scoped PR gate template
   agents/                  independent skeptic prompt
 tests/                     unit, fact, stale, scope, and CLI tests
@@ -189,6 +207,8 @@ python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 python skills/fa-bug-fix/scripts/render_references.py --check
 python evals/run_eval.py --analysis evals/results/seeded-payments-analysis.json
+python skills/fa-bug-fix/scripts/export_scenarios.py \
+  --analysis evals/results/seeded-payments-analysis.json --format md >/dev/null
 ```
 
 Regenerate the guides after editing the risk table or taxonomy:
@@ -199,13 +219,20 @@ python skills/fa-bug-fix/scripts/render_references.py
 
 ## Limits
 
-The validator checks that evidence, code references, tests, alerts, and
-recorded runs exist and are structurally complete. It does not itself run the
-test suite, mutation tests, or fault-injection cases, and it cannot prove that
-a test assertion is meaningful. A fresh skeptic pass and an actual execution
-of the recorded evidence remain necessary. Ratings are still judgments; the
-point of this skill is that every judgment is tied to inspectable evidence and
-an executable check.
+The validator checks that code facts and existing controls resolve and that
+High/Medium rows have the required risk actions. It does not run tests,
+mutation tests, or fault-injection cases, and it does not verify that a fix
+works. Those steps belong to TDD and the project's normal verification. A fresh
+skeptic pass remains necessary. Ratings are still judgments; the point of this
+skill is that every judgment is tied to inspectable evidence and that test
+design has concrete failure scenarios to cover.
+
+## Credits
+
+The facts-vs-decisions discipline, batching independent human questions with
+recommendations, and the "no unlooked-up facts" completion rule are adapted
+from the MIT-licensed [grilling skill](https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md)
+in `mattpocock/skills`.
 
 ## License
 

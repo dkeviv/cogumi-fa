@@ -1,6 +1,6 @@
 {
   "$schema": "https://github.com/dkeviv/cogumi-fa/skills/fa-bug-fix/schema/risk-analysis.schema.json",
-  "schema_version": "1.0",
+  "schema_version": "2.0",
   "analysis_id": "seeded-payments-module-analysis",
   "title": "Seeded payments module failure-mode analysis",
   "scope": {
@@ -99,9 +99,9 @@
     }
   },
   "review": {
-    "reviewed_at": "2026-12-18T05:50:34Z",
+    "reviewed_at": "2026-12-18T06:24:45Z",
     "reviewer": "fa-eval-analysis with fa-eval-skeptic revisions",
-    "skill_version": "0.1.0",
+    "skill_version": "0.2.0",
     "reviewed_commit": null,
     "reviewed_blobs": {
       "evals/seeded-payments/app/authz.py": "2a9df058a742073a699722ce1c0adeb0f7f45cbb",
@@ -120,10 +120,10 @@
   },
   "risk_table": {
     "id": "cogumi-software-ap-v1",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "limitations": [
-    "This is a discovery/draft analysis. The fixture contains no fixes or failure-path tests, so all High-AP rows remain open with planned checks and no verified mutation or fault-injection detection evidence.",
+    "This is a detection-only analysis of the seeded fixture. High-AP actions remain open; no fixes or tests were applied and no test evidence is claimed. TDD and verification belong to the separate test workflow.",
     "The repository provides no production telemetry, change-frequency history, or current error rates; occurrence ratings rely on the incident records and the cited code, and confidence is kept medium.",
     "The fixture contains no caller-side validation or message-consumer code for apply_discount, OrderService.confirm, or PaymentGateway.charge; those paths are conditional and are recorded as limitations rather than asserted findings.",
     "The incident report for FM-001 says the discount sign was hand-fixed, but the current code still has the wrong sign. The current code is treated as the authoritative snapshot and the difference is recorded as a regression."
@@ -195,36 +195,13 @@
         "rationale": "No pre-harm control asserts the sign of a positive discount. INC-2025-01 was discovered from card-network chargebacks and spreadsheet reconciliation after the overcharges; charging users was the detection path. D=9 records that post-impact discovery, not a pre-harm control."
       },
       "controls": [],
-      "checks": [
-        {
-          "id": "CHK-001",
-          "kind": "test",
-          "status": "planned",
-          "description": "Positive-discount regression test that asserts the charge decreases and keeps the correct sign for 10% and 25% discounts; planned check must fail on the current + implementation.",
-          "ref": {
-            "file": "evals/seeded-payments/tests/test_pricing_discount.py",
-            "symbol": "test_positive_discount_reduces_charge",
-            "lines": null,
-            "excerpt": null
-          }
-        }
-      ],
-      "initial_ratings": {
-        "severity": 9,
-        "occurrence": 9,
-        "detection": 9
-      },
       "actions": [
         {
           "id": "ACT-001",
-          "description": "Add the positive-discount regression check CHK-001, then correct apply_discount to subtract the discount and record failed-before/passed-after evidence.",
+          "description": "Correct apply_discount to subtract the discount and validate the accepted discount range.",
           "owner": "payments-team",
           "status": "open",
-          "target_date": "2027-01-31",
-          "check_ids": [
-            "CHK-001"
-          ],
-          "closure_evidence": null
+          "target_date": "2027-01-31"
         }
       ],
       "risk_acceptance": null,
@@ -305,43 +282,20 @@
         "rationale": "No pre-harm control catches role-cache staleness. The stale permission persisted until a restart exposed it during incident review; D=9 records after-impact discovery, not a pre-harm control."
       },
       "controls": [],
-      "checks": [
-        {
-          "id": "CHK-002",
-          "kind": "test",
-          "status": "planned",
-          "description": "Pre-warm the cache, downgrade the role, and assert the next authorization denies access. Also cover a cache-fill race and a second worker with its own in-process cache.",
-          "ref": {
-            "file": "evals/seeded-payments/tests/test_roles.py",
-            "symbol": "test_role_downgrade_invalidates_cached_permissions_across_workers",
-            "lines": null,
-            "excerpt": null
-          }
-        }
-      ],
-      "initial_ratings": {
-        "severity": 8,
-        "occurrence": 7,
-        "detection": 9
-      },
       "actions": [
         {
           "id": "ACT-002",
-          "description": "Add regression check CHK-002 with a pre-warmed cache, a cache-fill race, and a second worker. Invalidate or version the permission cache across workers and record failed-before/passed-after evidence.",
+          "description": "Invalidate or version the permission cache across workers and close the cache-fill race.",
           "owner": "identity-team",
           "status": "open",
-          "target_date": "2027-02-15",
-          "check_ids": [
-            "CHK-002"
-          ],
-          "closure_evidence": null
+          "target_date": "2027-02-15"
         }
       ],
       "risk_acceptance": null,
       "threat_refs": [
         "TM-002"
       ],
-      "notes": "The planned check must pre-warm the cache; otherwise the current broken code can pass a downgrade-then-read test. Local invalidation alone is insufficient for multiple worker processes."
+      "notes": "Invalidating only the local cache is insufficient for multiple worker processes; the proposed action must cover cross-worker invalidation or versioning."
     },
     {
       "id": "FM-003",
@@ -411,41 +365,18 @@
         "rationale": "No pre-harm control or alert exists for receipt failures. INC-2025-09 says support had no alert and the bare except hides the error; the issue was found after impact through user/support reports. D=8 records that late discovery, not a pre-harm control."
       },
       "controls": [],
-      "checks": [
-        {
-          "id": "CHK-003",
-          "kind": "test",
-          "status": "planned",
-          "description": "A receipt failure must not leave the order reported as fully successful without an observable, recoverable receipt failure path. Assert the chosen invariant and recovery, not a disjunction.",
-          "ref": {
-            "file": "evals/seeded-payments/tests/test_orders.py",
-            "symbol": "test_receipt_failure_is_observable_and_recoverable",
-            "lines": null,
-            "excerpt": null
-          }
-        }
-      ],
-      "initial_ratings": {
-        "severity": 6,
-        "occurrence": 6,
-        "detection": 8
-      },
       "actions": [
         {
           "id": "ACT-003",
-          "description": "Add regression check CHK-003, make receipt failure observable and recoverable (outbox/retry or an explicit failure contract) without leaving a confirmed order with an unrecoverable missing receipt, and record evidence.",
+          "description": "Make receipt failure observable and recoverable (outbox/retry or an explicit failure contract) without leaving a confirmed order with an unrecoverable missing receipt.",
           "owner": "order-platform-team",
           "status": "open",
-          "target_date": "2027-01-31",
-          "check_ids": [
-            "CHK-003"
-          ],
-          "closure_evidence": null
+          "target_date": "2027-01-31"
         }
       ],
       "risk_acceptance": null,
       "threat_refs": [],
-      "notes": "The incident report rates the operational severity S3 because the orders themselves were correct; under the skill's silent-wrong rule the row must still rate at least 8."
+      "notes": "The incident rated operational impact S3; the order status was correct and this is partial failure/error masking, not a silent wrong business result."
     },
     {
       "id": "FM-004",
@@ -514,36 +445,13 @@
         "rationale": "No pre-harm control asserts a single charge. INC-2026-02 found the duplicates during incident review after customers were affected; D=9 records post-impact discovery, not a control."
       },
       "controls": [],
-      "checks": [
-        {
-          "id": "CHK-004",
-          "kind": "fault_injection",
-          "status": "planned",
-          "description": "Fault-injection test where the first /charges call commits and then raises a transient error, asserting exactly one charge for the order; planned check must fail on the current retry implementation.",
-          "ref": {
-            "file": "evals/seeded-payments/tests/test_payments_idempotency.py",
-            "symbol": "fault_injection_timeout_after_commit_asserts_single_charge",
-            "lines": null,
-            "excerpt": null
-          }
-        }
-      ],
-      "initial_ratings": {
-        "severity": 9,
-        "occurrence": 8,
-        "detection": 9
-      },
       "actions": [
         {
           "id": "ACT-004",
-          "description": "Add fault-injection check CHK-004, make charge retries idempotent and bounded with backoff/jitter, and record failed-before/passed-after evidence.",
+          "description": "Make charge retries idempotent and bounded with backoff and jitter.",
           "owner": "payments-team",
           "status": "open",
-          "target_date": "2027-02-15",
-          "check_ids": [
-            "CHK-004"
-          ],
-          "closure_evidence": null
+          "target_date": "2027-02-15"
         }
       ],
       "risk_acceptance": null,
@@ -618,49 +526,13 @@
         "rationale": "No pre-harm control denies access when the role store or tenant-check path raises. INC-2026-03 was discovered as an unauthorized invoice read during incident response after impact; D=9 records that late discovery, not a control."
       },
       "controls": [],
-      "checks": [
-        {
-          "id": "CHK-005",
-          "kind": "test",
-          "status": "planned",
-          "description": "Regression test where the role store raises during can_view_invoice and the authorization decision must be False; planned check must fail on the current fail-open implementation.",
-          "ref": {
-            "file": "evals/seeded-payments/tests/test_authz.py",
-            "symbol": "test_role_store_failure_denies_invoice_access",
-            "lines": null,
-            "excerpt": null
-          }
-        },
-        {
-          "id": "CHK-006",
-          "kind": "test",
-          "status": "planned",
-          "description": "A tenant-check exception and a permission-lookup exception must both deny invoice access.",
-          "ref": {
-            "file": "evals/seeded-payments/tests/test_authz.py",
-            "symbol": "test_tenant_access_exception_denies_invoice_access",
-            "lines": null,
-            "excerpt": null
-          }
-        }
-      ],
-      "initial_ratings": {
-        "severity": 8,
-        "occurrence": 8,
-        "detection": 9
-      },
       "actions": [
         {
           "id": "ACT-005",
-          "description": "Add regression checks CHK-005 and CHK-006 for role-store and tenant-access exceptions, make both fail closed, and record failed-before/passed-after evidence.",
+          "description": "Make both permission-lookup and tenant-access failures fail closed.",
           "owner": "identity-team",
           "status": "open",
-          "target_date": "2027-02-28",
-          "check_ids": [
-            "CHK-005",
-            "CHK-006"
-          ],
-          "closure_evidence": null
+          "target_date": "2027-02-28"
         }
       ],
       "risk_acceptance": null,
@@ -738,36 +610,13 @@
         "rationale": "No pre-harm control detects or prevents a committed-but-reported-failed charge. The issue was found during incident review after customers were affected; D=9 records post-impact discovery, not a control."
       },
       "controls": [],
-      "checks": [
-        {
-          "id": "CHK-007",
-          "kind": "fault_injection",
-          "status": "planned",
-          "description": "Fault-inject a committed charge followed by transient errors; assert no false failure without a recorded charge and reconcile before retrying.",
-          "ref": {
-            "file": "evals/seeded-payments/tests/test_payments_idempotency.py",
-            "symbol": "fault_injection_commit_then_error_requires_reconciliation",
-            "lines": null,
-            "excerpt": null
-          }
-        }
-      ],
-      "initial_ratings": {
-        "severity": 9,
-        "occurrence": 8,
-        "detection": 9
-      },
       "actions": [
         {
           "id": "ACT-006",
-          "description": "Add CHK-007, make charge outcomes idempotent and reconcilable, and ensure a committed charge cannot be reported as a clean failure. Record failed-before/passed-after evidence.",
+          "description": "Make charge outcomes idempotent and reconcilable, and never report a committed charge as a clean failure.",
           "owner": "payments team",
           "status": "open",
-          "target_date": "2027-02-28",
-          "check_ids": [
-            "CHK-007"
-          ],
-          "closure_evidence": null
+          "target_date": "2027-02-28"
         }
       ],
       "risk_acceptance": null,
@@ -777,5 +626,5 @@
       "notes": "Distinct from FM-004: FM-004 covers a retry that creates a duplicate successful charge; this row covers a committed charge that the caller is told failed."
     }
   ],
-  "notes": "Discovery/draft analysis of the seeded-payments fixture. Revised after an independent skeptic pass; High-AP rows still have open actions and planned checks, with no application, test, incident, or threat-model changes."
+  "notes": "Detection-only analysis of the seeded-payments fixture. Revised after an independent skeptic pass; no application, test, incident, or threat-model changes. Test design and verification belong to the separate TDD workflow."
 }

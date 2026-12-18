@@ -22,14 +22,18 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Check generated references are current
         run: python skills/fa-bug-fix/scripts/render_references.py --check
-      - name: Validate the seeded analysis as a draft
+      - name: Validate the seeded detection-only analysis strictly
         run: |
           python skills/fa-bug-fix/scripts/validate_analysis.py \
             --analysis evals/results/seeded-payments-analysis.json \
-            --repo . \
-            --draft
+            --repo .
       - name: Check the skill found the seeded bugs and incidents
         run: |
           python evals/run_eval.py \
             --analysis evals/results/seeded-payments-analysis.json \
             --format json
+      - name: Export the TDD failure scenarios
+        run: |
+          python skills/fa-bug-fix/scripts/export_scenarios.py \
+            --analysis evals/results/seeded-payments-analysis.json \
+            --format json >/tmp/fa-scenarios.json

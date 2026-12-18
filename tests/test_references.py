@@ -94,6 +94,36 @@ class ReferenceTests(unittest.TestCase):
             {"measured", "derived", "assumed"},
         )
 
+    def test_schema_and_table_have_no_test_ownership(self) -> None:
+        schema = fa_core.load_schema()
+        table = fa_core.load_risk_table()
+        self.assertEqual(schema["properties"]["schema_version"]["const"], "2.0")
+        self.assertEqual(table["version"], "1.1.0")
+        self.assertNotIn("checks", schema["$defs"]["row"]["properties"])
+        self.assertNotIn("checks", schema["$defs"])
+        self.assertNotIn("closureEvidence", schema["$defs"])
+        self.assertNotIn("ratingChangeEvidence", schema["$defs"])
+        self.assertNotIn("initialRatings", schema["$defs"])
+        self.assertNotIn("check_ids", schema["$defs"]["action"]["properties"])
+        self.assertNotIn("closure_evidence", schema["$defs"]["action"]["properties"])
+        self.assertNotIn(
+            "rating_change_evidence", schema["$defs"]["row"]["properties"]
+        )
+        self.assertNotIn("high_risk_rule", table["detection"])
+
+    def test_skill_declares_the_detection_tdd_boundary(self) -> None:
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        for phrase in (
+            "Tests belong to the separate TDD workflow.",
+            "Never mark a code or repository fact `assumed`.",
+            "Batch independent",
+            "export_scenarios.py",
+            "The default behavior is analysis only",
+        ):
+            self.assertIn(phrase, text)
+        self.assertNotIn("HIGH_NEEDS_FAULT_EVIDENCE", text)
+        self.assertNotIn("closure_evidence", text)
+
     def test_manufacturing_material_is_not_part_of_the_skill(self) -> None:
         banned = ["APQP", "PPAP", "PFMEA", "DFMEA", "4M", "plant effects", "Table 5.4"]
         for path in (SKILL / "data").glob("*.json"):

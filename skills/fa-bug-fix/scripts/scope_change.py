@@ -6,7 +6,7 @@ The gate answers two questions:
   2. If yes, was the living analysis updated in the same change?
 
 It is deliberately a trigger and integrity check, not a bug finder. The
-fa-bug-fix workflow does the analysis and writes the named checks/evidence.
+fa-bug-fix workflow does the analysis and records its findings.
 """
 
 from __future__ import annotations

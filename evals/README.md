@@ -1,9 +1,13 @@
 # Skill self-test
 
-`seeded-payments` is a codebase with deliberately known defects, weak tests,
-a threat model, and matching past incident reports. The point is to see
-whether an agent using `fa-bug-fix` finds the bugs from the code and uses the
-incident history as evidence.
+`seeded-payments` is a codebase with deliberately known defects, a threat
+model, and matching past incident reports. The point is to see whether an agent
+using `fa-bug-fix` finds the bugs from the code and uses the incident history as
+evidence.
+
+The fixture's small happy-path test is part of the codebase. Creating or
+running tests is not part of this eval. Test design and execution belong to the
+separate TDD workflow.
 
 ## Blind run
 
@@ -14,13 +18,12 @@ Do not show the agent under test:
 - `results/seeded-payments-analysis.json` and `results.md`
 - the expected answer summary in the repository README
 
-Give it the skill and the fixture's application code, tests, incidents, and
-threat model. A clean run would copy those inputs to a separate directory
-without the expected answers. The evaluation in this repository asks the agent
-to write `results/seeded-payments-analysis.json` using repository-root-relative
-paths and to leave application code untouched. The checked-in result was
-originally written inside the fixture and moved out so a blind rerun does not
-see it.
+Give it the skill and the fixture's application code, incidents, and threat
+model. A clean run would copy those inputs to a separate directory without the
+expected answers. The evaluation in this repository asks the agent to write
+`results/seeded-payments-analysis.json` using repository-root-relative paths
+and to leave application code untouched. The checked-in result was originally
+written inside the fixture and moved out so a blind rerun does not see it.
 
 ## Evaluate
 
@@ -46,12 +49,17 @@ or fresh session.
 
 ## Reading the checked-in result
 
-The checked-in `results/seeded-payments-analysis.json` is a discovery
-transcript from a separate agent run. It intentionally leaves High rows open
-because the eval tests discovery, not a fake completed fix. CI therefore
-validates it with `--draft`, while the eval still requires the known bugs and
-incident evidence to be present. A release-gate-clean run would close the
-actions with real before/after evidence and validate without `--draft`.
+The checked-in `results/seeded-payments-analysis.json` is a detection-only
+discovery transcript from a separate agent run. It leaves actions open and
+claims no fixes or tests. It uses the schema's detection-only fields: there are
+no test-requirement fields, check mappings, closure evidence, or mutation-test
+gates. CI
+validates it strictly.
+
+The TDD boundary is exercised separately:
+`skills/fa-bug-fix/scripts/export_scenarios.py` turns the analysis into failure
+scenarios for test design. Those scenarios are not tests and are not part of
+the analysis gate.
 
 See the repository README for the recorded result and skeptic outcome.
 

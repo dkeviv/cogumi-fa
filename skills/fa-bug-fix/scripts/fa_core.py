@@ -13,7 +13,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -280,12 +280,6 @@ def iter_citations(analysis: Dict[str, Any]) -> Iterator[Tuple[str, str, Optiona
             ref = control.get("ref", {}) or {}
             if ref.get("file"):
                 yield str(ref["file"]), f"{row_id}.controls.{control.get('id')}", row_id
-        for check in row.get("checks", []) or []:
-            if check.get("status") != "exists":
-                continue
-            ref = check.get("ref", {}) or {}
-            if ref.get("file"):
-                yield str(ref["file"]), f"{row_id}.checks.{check.get('id')}", row_id
 
 
 def cited_files(analysis: Dict[str, Any]) -> List[str]:
